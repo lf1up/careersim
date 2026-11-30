@@ -14,6 +14,7 @@ import {
 
 const independentLimitsConfig = () =>
   loadEnv({
+    FREEMIUS_ENABLED: "false",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",
@@ -310,6 +311,7 @@ describe("subscription access through the full API", () => {
   });
   it("activates verified annual access on the same counters and preserves access until cancellation expiry", async () => {
     const config = loadEnv({
+    FREEMIUS_ENABLED: "false",
       DATABASE_URL: "postgres://test",
       AGENT_API_URL: "http://test",
       JWT_SECRET: "test-secret-test-secret",
@@ -446,6 +448,7 @@ describe("subscription access through the full API", () => {
   });
   it("keeps verified billing and portal access available when quota reads fail", async () => {
     const config = loadEnv({
+    FREEMIUS_ENABLED: "false",
       DATABASE_URL: "postgres://test",
       AGENT_API_URL: "http://test",
       JWT_SECRET: "test-secret-test-secret",

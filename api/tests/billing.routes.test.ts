@@ -34,6 +34,7 @@ import { FakeBillingProvider } from "./helpers/fake-billing-provider.js";
 
 function configFixture() {
   return loadEnv({
+    FREEMIUS_ENABLED: "false",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",

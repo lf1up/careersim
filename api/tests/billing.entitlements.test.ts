@@ -9,6 +9,9 @@ import {
 } from "../src/modules/billing/billing.schema.js";
 const config = () =>
   loadEnv({
+    FREEMIUS_ENABLED: "false",
+    CREEM_ENABLED: "true",
+    BILLING_DEFAULT_PROVIDER: "creem",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",
