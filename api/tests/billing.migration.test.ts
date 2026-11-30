@@ -121,6 +121,11 @@ it("preserves populated Polar billing records and supports identical Creem IDs a
         totalAmount: 900,
       });
     expect(await handle.db.select().from(billingOrders)).toHaveLength(2);
+    await handle.db.insert(billingProviderCustomers).values({ provider: "freemius", userId, customerId: "cust_same" });
+    await handle.db.insert(billingSubscriptions).values({ provider: "freemius", subscriptionId: "sub_same", licenseId: "sandbox:123", userId, productId: "freemius-product", status: "active" });
+    await handle.db.insert(billingWebhookInbox).values({ provider: "freemius", eventId: "event_same", eventType: "license.deleted", licenseId: "sandbox:123", licenseDeleted: 1, userId });
+    expect(await handle.db.select().from(billingProviderCustomers)).toHaveLength(3);
+    expect((await handle.db.select().from(billingSubscriptions)).find((row) => row.provider === "freemius")?.licenseId).toBe("sandbox:123");
   } finally {
     await handle.close();
     rmSync(folder, { recursive: true, force: true });

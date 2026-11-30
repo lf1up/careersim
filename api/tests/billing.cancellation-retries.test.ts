@@ -66,6 +66,9 @@ async function setup() {
     polar: new FakeBillingProvider(),
   };
   const config = loadEnv({
+    FREEMIUS_ENABLED: "false",
+    CREEM_ENABLED: "true",
+    BILLING_DEFAULT_PROVIDER: "creem",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",
@@ -80,7 +83,7 @@ async function setup() {
     config,
     now: () => clock.now,
   });
-  async function pending(provider: BillingProviderId, nextSyncAt = clock.now) {
+  async function pending(provider: Exclude<BillingProviderId, "freemius">, nextSyncAt = clock.now) {
     const snapshot = refunded(provider);
     providers[provider].snapshots.set(userId, snapshot);
     await handle.db.insert(billingProviderCustomers).values({

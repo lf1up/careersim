@@ -212,6 +212,7 @@ export type NewVoiceMinuteUsageRow = typeof voiceMinuteUsage.$inferInsert;
 
 // The customer row is also the per-account lock for all provider operations.
 export const billingProviderEnum = pgEnum("billing_provider", [
+  "freemius",
   "creem",
   "polar",
 ]);
@@ -271,6 +272,7 @@ export const billingSubscriptions = pgTable(
   {
     provider: billingProviderEnum("provider").notNull().default("polar"),
     subscriptionId: text("subscription_id").notNull(),
+    licenseId: text("license_id"),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -323,6 +325,8 @@ export const billingWebhookInbox = pgTable(
     provider: billingProviderEnum("provider").notNull().default("polar"),
     eventId: text("event_id").notNull(),
     eventType: text("event_type").notNull(),
+    licenseId: text("license_id"),
+    licenseDeleted: integer("license_deleted").notNull().default(0),
     // Minimal verified event evidence, never the raw payment payload.
     customerId: text("customer_id"),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),

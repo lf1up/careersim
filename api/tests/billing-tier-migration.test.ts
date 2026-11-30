@@ -116,6 +116,9 @@ it("migrates stored high-tier choices and checkouts while preserving Plus and pa
     const migrated = await handle.db.select().from(billingCustomers);
     const catalog = buildPlanCatalog(
       loadEnv({
+    FREEMIUS_ENABLED: "false",
+    CREEM_ENABLED: "true",
+    BILLING_DEFAULT_PROVIDER: "creem",
         DATABASE_URL: "postgres://test",
         AGENT_API_URL: "http://test",
         JWT_SECRET: "test-secret-test-secret",

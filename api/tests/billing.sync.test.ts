@@ -25,6 +25,7 @@ import type {
 } from "../src/modules/billing/billing.schema.js";
 export const testConfig = () =>
   loadEnv({
+    FREEMIUS_ENABLED: "false",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",
