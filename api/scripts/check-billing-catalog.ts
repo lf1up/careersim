@@ -80,6 +80,177 @@ const CreemProductSchema = z.object({
 type Report = { ok: boolean; lines: string[] };
 type FetchProduct = (id: string) => Promise<unknown>;
 
+const freemiusId = z.string().regex(/^[1-9]\d*$/);
+const freemiusPlan = z.object({
+  id: freemiusId,
+  plugin_id: freemiusId,
+  trial_period: z.number().int().nullable(),
+});
+const freemiusPricing = z.object({
+  pricing: z.object({
+    id: freemiusId,
+    plan_id: freemiusId,
+    currency: z.string(),
+    licenses: z.number().int().nullable(),
+    monthly_price: z.number().finite().nullable(),
+    annual_price: z.number().finite().nullable(),
+    lifetime_price: z.number().finite().nullable(),
+  }),
+});
+
+async function checkFreemiusCatalog(
+  source: NodeJS.ProcessEnv,
+  request: typeof fetch,
+): Promise<Report> {
+  const config = z
+    .object({
+      FREEMIUS_ENVIRONMENT: z
+        .enum(["sandbox", "production"])
+        .default("sandbox"),
+      FREEMIUS_API_KEY: z.string().trim().min(1),
+      FREEMIUS_PRODUCT_ID: freemiusId,
+      FREEMIUS_PLUS_PLAN_ID: freemiusId,
+      FREEMIUS_PLUS_PRICING_ID: freemiusId,
+      FREEMIUS_PRO_PLAN_ID: freemiusId,
+      FREEMIUS_PRO_PRICING_ID: freemiusId,
+    })
+    .safeParse(source);
+  const prices = billingPricesSchema.safeParse(source);
+  if (
+    !config.success ||
+    !prices.success ||
+    tierEnvironmentMigrationError(source)
+  )
+    return {
+      ok: false,
+      lines: [
+        "freemius/catalog: invalid configuration, prices or legacy tier settings; no requests made",
+      ],
+    };
+  const settings = config.data;
+  if (
+    settings.FREEMIUS_PLUS_PLAN_ID === settings.FREEMIUS_PRO_PLAN_ID ||
+    settings.FREEMIUS_PLUS_PRICING_ID === settings.FREEMIUS_PRO_PRICING_ID
+  )
+    return {
+      ok: false,
+      lines: [
+        "freemius/catalog: tier plan and pricing mappings must be distinct; no requests made",
+      ],
+    };
+  const lines: string[] = [];
+  async function read(path: string): Promise<unknown> {
+    const response = await request(
+      `https://api.freemius.com/v1/products/${settings.FREEMIUS_PRODUCT_ID}${path}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${settings.FREEMIUS_API_KEY}`,
+          Accept: "application/json",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok) throw new Error("Provider read failed");
+    return response.json();
+  }
+  try {
+    const product = z
+      .object({
+        id: freemiusId,
+        annual_renewals_discount: z.number().finite().nullable(),
+      })
+      .safeParse(await read(".json"));
+    if (!product.success)
+      lines.push("freemius/catalog: invalid provider product response");
+    else {
+      const mismatches: string[] = [];
+      if (product.data.id !== settings.FREEMIUS_PRODUCT_ID)
+        mismatches.push("product identity");
+      // Checkout sandbox tokens select test transactions on the same catalog.
+      if (
+        product.data.annual_renewals_discount !== null &&
+        product.data.annual_renewals_discount !== 0
+      )
+        mismatches.push("renewal discounts prohibited");
+      if (mismatches.length)
+        lines.push(`freemius/catalog: MISMATCH ${mismatches.join(", ")}`);
+    }
+  } catch {
+    lines.push(
+      "freemius/catalog: provider read failed; inspect credentials, environment and connectivity privately",
+    );
+  }
+  const tiers = [
+    {
+      tier: "plus",
+      planId: settings.FREEMIUS_PLUS_PLAN_ID,
+      pricingId: settings.FREEMIUS_PLUS_PRICING_ID,
+      month: prices.data.PLUS_MONTHLY_PRICE_CENTS,
+      year: prices.data.PLUS_YEARLY_PRICE_CENTS,
+    },
+    {
+      tier: "pro",
+      planId: settings.FREEMIUS_PRO_PLAN_ID,
+      pricingId: settings.FREEMIUS_PRO_PRICING_ID,
+      month: prices.data.PRO_MONTHLY_PRICE_CENTS,
+      year: prices.data.PRO_YEARLY_PRICE_CENTS,
+    },
+  ];
+  for (const tier of tiers) {
+    try {
+      const plan = freemiusPlan.safeParse(
+        await read(`/plans/${tier.planId}.json`),
+      );
+      const result = freemiusPricing.safeParse(
+        await read(`/plans/${tier.planId}/pricing/${tier.pricingId}.json`),
+      );
+      if (!plan.success || !result.success) {
+        lines.push(
+          `freemius/${tier.tier}: invalid provider plan or pricing response`,
+        );
+        continue;
+      }
+      const pricing = result.data.pricing;
+      const shared: string[] = [];
+      if (
+        plan.data.id !== tier.planId ||
+        plan.data.plugin_id !== settings.FREEMIUS_PRODUCT_ID
+      )
+        shared.push("plan identity");
+      if (pricing.id !== tier.pricingId || pricing.plan_id !== tier.planId)
+        shared.push("pricing identity");
+      if (plan.data.trial_period !== null) shared.push("trials prohibited");
+      if (pricing.currency !== "usd") shared.push("currency must be USD");
+      if (pricing.licenses !== 1) shared.push("quantity must be 1");
+      if (pricing.lifetime_price !== null)
+        shared.push("lifetime pricing prohibited");
+      for (const interval of ["month", "year"] as const) {
+        const amount =
+          interval === "month" ? pricing.monthly_price : pricing.annual_price;
+        const expected = tier[interval];
+        const mismatches = [...shared];
+        if (amount === null || Math.abs(amount * 100 - expected) > 0.000001)
+          mismatches.push(`amount must be ${expected} cents`);
+        lines.push(
+          `freemius/${tier.tier}/${interval}: ${mismatches.length ? `MISMATCH ${mismatches.join(", ")}` : "OK"}`,
+        );
+      }
+    } catch {
+      lines.push(
+        `freemius/${tier.tier}: provider read failed; inspect credentials, environment and connectivity privately`,
+      );
+    }
+  }
+  const ok = lines.length === 4 && lines.every((line) => line.endsWith(": OK"));
+  // The documented catalog has no tax-presentation or checkout-coupon evidence.
+  lines.push(
+    "freemius/catalog: MANUAL tax presentation and checkout discounts not verified; required before release",
+  );
+  return { ok, lines };
+}
+
 /** Only allow known mismatch labels into output; provider values stay private. */
 export async function checkBillingCatalog(
   source: NodeJS.ProcessEnv,
@@ -231,7 +402,8 @@ export async function runBillingCatalogCheck(
 ): Promise<Report> {
   const enabled = z
     .object({
-      CREEM_ENABLED: z.enum(["true", "false", "1", "0"]).default("true"),
+      FREEMIUS_ENABLED: z.enum(["true", "false", "1", "0"]).default("true"),
+      CREEM_ENABLED: z.enum(["true", "false", "1", "0"]).default("false"),
       POLAR_ENABLED: z.enum(["true", "false", "1", "0"]).default("false"),
     })
     .safeParse(source);
@@ -255,6 +427,14 @@ export async function runBillingCatalogCheck(
     providers.push("polar");
   const lines: string[] = [];
   let ok = true;
+  if (
+    enabled.data.FREEMIUS_ENABLED === "true" ||
+    enabled.data.FREEMIUS_ENABLED === "1"
+  ) {
+    const report = await checkFreemiusCatalog(source, request);
+    ok = report.ok;
+    lines.push(...report.lines);
+  }
   for (const provider of providers) {
     const prefix = provider === "creem" ? "CREEM" : "POLAR";
     const credentialKey =

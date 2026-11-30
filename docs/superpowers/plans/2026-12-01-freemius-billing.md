@@ -33,11 +33,11 @@
 
 **Interfaces:** Extend `BillingProviderId` with `freemius`. Add Freemius product, plan, pricing, credential, and environment settings. `productForChoice` emits an unambiguous Freemius identity containing environment, product, plan, pricing, and interval. `choiceForProduct` reverses only allowlisted identities. Persist subscription license references and normalized license-deletion evidence.
 
-- [ ] Add tests that default routing selects Freemius, explicit legacy routes work, disabled providers need no credentials, and shared monthly/annual pricing IDs resolve distinct choices.
-- [ ] Run the new tests and observe missing-provider/configuration failures.
-- [ ] Implement the configuration, catalog, and additive migration. Replace two-provider fallthroughs with explicit mappings. Preserve legacy IDs and rows.
-- [ ] Run routing, environment, catalog, and populated migration tests. Expected: all pass.
-- [ ] Commit with `feat(billing): add Freemius configuration and storage`.
+- [x] Add tests that default routing selects Freemius, explicit legacy routes work, disabled providers need no credentials, and shared monthly/annual pricing IDs resolve distinct choices.
+- [x] Run the new tests and observe missing-provider/configuration failures.
+- [x] Implement the configuration, catalog, and additive migration. Replace two-provider fallthroughs with explicit mappings. Preserve legacy IDs and rows.
+- [x] Run routing, environment, catalog, and populated migration tests. Expected: all pass.
+- [x] Commit with `feat(billing): add Freemius configuration and storage`.
 
 ### Task 2: Explicit generated links and customer binding
 
@@ -45,12 +45,12 @@
 
 **Interfaces:** `createFreemiusProvider(config, db, request = fetch): BillingProvider`. Extend checkout results to distinguish generated links with `id: null` from remote sessions. Pass the persisted customer and choice to link recovery. Add normalized local-attempt correlation to paid orders without fabricating a remote checkout ID.
 
-- [ ] Add transport-backed tests for hosted link generation, verified customer creation and persisted binding, missing or unverified local email, unknown customer-creation outcome, repeated link generation, and environment isolation.
-- [ ] Run the new tests and observe missing-adapter or missing-contract failures.
-- [ ] Use the pinned official SDK for hosted link/sandbox generation. Create a customer only from the authenticated account, persist the returned remote ID before exposing checkout, and use customer-specific checkout tokens. Existing conflicting remote email ownership requires support.
-- [ ] Recover generated links only from a persisted customer binding and the existing attempt. Keep unknown customer creation unresolved. Keep account-wide duplicate admission and choice conflicts.
-- [ ] Run adapter tests and shared provider concurrency tests. Expected: all pass.
-- [ ] Commit with `feat(billing): add Freemius hosted checkout`.
+- [x] Add transport-backed tests for hosted link generation, verified customer creation and persisted binding, missing or unverified local email, unknown customer-creation outcome, repeated link generation, and environment isolation.
+- [x] Run the new tests and observe missing-adapter or missing-contract failures.
+- [x] Use the pinned official SDK for hosted link/sandbox generation. Create a customer only from the authenticated account, persist the returned remote ID before exposing checkout, and use customer-specific checkout tokens. Existing conflicting remote email ownership requires support.
+- [x] Recover generated links only from a persisted customer binding and the existing attempt. Keep unknown customer creation unresolved. Keep account-wide duplicate admission and choice conflicts.
+- [x] Run adapter tests and shared provider concurrency tests. Expected: all pass.
+- [x] Commit with `feat(billing): add Freemius hosted checkout`.
 
 ### Task 3: Financial normalization and management
 
@@ -58,12 +58,12 @@
 
 **Interfaces:** `fetchSnapshot(userId, references)` consumes persisted customer, subscription, license, order, and inbox evidence. It returns the existing `BillingSnapshot`. Remote references are environment-scoped. `createPortal(userId)` uses the stored binding. `revokeSubscription(subscriptionId)` stops renewal through the documented endpoint.
 
-- [ ] Add tests for actual paid access, cancellation, failed renewal, expired/revoked/deleted license, full/partial/historical refunds, dispute open/lost/won, pagination, customer mismatch, wrong environment/currency/product, and provider errors.
-- [ ] Observe the new behavioral failures before implementing normalization.
-- [ ] Validate REST responses and paginate complete customer collections. Join payments, subscriptions, and licenses by verified ownership. Preserve known payment periods and use provider period evidence rather than local timeout or arbitrary access extension.
-- [ ] Keep portal plan changes disabled by configuration or use the existing contact fallback until portal restrictions are verified. Do not expose unrestricted upgrades.
-- [ ] Run adapter, sync, entitlement, and cancellation tests. Expected: all pass.
-- [ ] Commit with `feat(billing): synchronize Freemius payment lifecycle`.
+- [x] Add tests for actual paid access, cancellation, failed renewal, expired/revoked/deleted license, full/partial/historical refunds, dispute open/lost/won, pagination, customer mismatch, wrong environment/currency/product, and provider errors.
+- [x] Observe the new behavioral failures before implementing normalization.
+- [x] Validate REST responses and paginate complete customer collections. Join payments, subscriptions, and licenses by verified ownership. Preserve known payment periods and use provider period evidence rather than local timeout or arbitrary access extension.
+- [x] Keep portal plan changes disabled by configuration or use the existing contact fallback until portal restrictions are verified. Do not expose unrestricted upgrades.
+- [x] Run adapter, sync, entitlement, and cancellation tests. Expected: all pass.
+- [x] Commit with `feat(billing): synchronize Freemius payment lifecycle`.
 
 ### Task 4: Signed webhooks and runtime registration
 
@@ -71,10 +71,10 @@
 
 **Interfaces:** `freemiusBillingWebhookRoutes` uses the existing webhook options plus configured product/environment validation. It persists event, customer, payment, license, and suspension evidence before acknowledgement. All provider registration and reconciler lists include Freemius.
 
-- [ ] Add route tests for raw-byte HMAC validation, malformed payload, wrong product/environment, disabled adapter, replay, missing binding, deletion after remote removal, and payment-dispute resolution.
-- [ ] Observe failures, then implement the route and minimal inbox/reference changes.
-- [ ] Verify webhook and reconciliation processing across all three providers, including a disabled legacy adapter and a lost event. Expected: all pass.
-- [ ] Commit with `feat(billing): process Freemius webhooks`.
+- [x] Add route tests for raw-byte HMAC validation, malformed payload, wrong product/environment, disabled adapter, replay, missing binding, deletion after remote removal, and payment-dispute resolution.
+- [x] Observe failures, then implement the route and minimal inbox/reference changes.
+- [x] Verify webhook and reconciliation processing across all three providers, including a disabled legacy adapter and a lost event. Expected: all pass.
+- [x] Commit with `feat(billing): process Freemius webhooks`.
 
 ### Task 5: Catalog audit, operations, and final verification
 
@@ -82,12 +82,18 @@
 
 **Interfaces:** `runBillingCatalogCheck(source, request)` audits only enabled providers. Freemius uses read-only plan/pricing requests and validates four configured choices without logging secrets or response bodies.
 
-- [ ] Add audit tests for enabled-provider selection, shared pricing IDs, price/currency/quantity/trial mismatches, and failed reads. Observe failures, then implement the audit.
-- [ ] Document Freemius setup, exact webhook events, identity recovery, environment isolation, portal restrictions, sandbox exercises, and rollback. Update defaults and mark external checks unperformed.
-- [ ] Run the full API suite, typecheck, lint, and the web contract suite. Run web typecheck/lint if shared UI contracts change. Expected: all applicable local checks pass.
-- [ ] Have a fresh reviewer inspect the whole branch against the approved design. Fix important findings with focused regression tests, then rerun affected checks.
-- [ ] Commit with `docs(billing): document Freemius setup and release checks`. Leave the branch available for user review.
+- [x] Add audit tests for enabled-provider selection, shared pricing IDs, price/currency/quantity/trial mismatches, and failed reads. Observe failures, then implement the audit.
+- [x] Document Freemius setup, exact webhook events, identity recovery, environment isolation, portal restrictions, sandbox exercises, and rollback. Update defaults and mark external checks unperformed.
+- [x] Run the full API suite, typecheck, lint, and the web contract suite. Run web typecheck/lint if shared UI contracts change. Expected: all applicable local checks pass.
+- [x] Have a fresh reviewer inspect the whole branch against the approved design. Fix important findings with focused regression tests, then rerun affected checks.
+- [x] Commit with `docs(billing): document Freemius setup and release checks`. Leave the branch available for user review.
 
 ## Execution record
 
 The user authorized implementation directly, so execution continues in this chat without another plan-approval question. Baseline setup initially found missing installed `ms` and Polar SDK dependencies. Restore the committed dependency installation before interpreting tests. Sandbox credentials and merchant approval have not been supplied; external checks remain release requirements.
+
+Implementation completed on `codex/freemius-billing`. Tasks 2 through 4 share commit `156aa7e` because the provider contract, adapter, evidence storage, and runtime must ship together. Task 1 is commit `128d28b`.
+
+Final verification: 765 API tests passed, with five existing Redis-dependent tests skipped because `QUOTA_TEST_REDIS_URL` is unset. All 206 web tests passed. API and web typechecks passed, API lint passed, and generated Drizzle metadata matches the schema. Independent review findings were reproduced and fixed, including missed-renewal catch-up, manual license date changes, and suspension during provider outages. The documented portal `link` response was verified against the pinned SDK and official API documentation.
+
+No real Freemius account, product, webhook delivery, payment, deployment, or live checkout was exercised. New purchases and the unrestricted customer portal remain disabled by default. Tax presentation, checkout discounts, and real period boundaries still require the runbook's manual sandbox evidence.

@@ -1,6 +1,6 @@
 # Freemius as the default billing provider
 
-Status: draft for approval. Provider strategy confirmed on 2026-12-01. No implementation or external payment verification performed.
+Status: approved for implementation on 2026-12-01. Implementation is on `codex/freemius-billing`. External payment verification remains a release requirement.
 
 ## Intent and confirmed requirements
 
@@ -114,3 +114,13 @@ Record actual evidence and unresolved limits. Confirm Freemius approval and the 
 The builder chooses exact setting names, the compatible SDK version, and the smallest provider-reference schema supported by the verified contracts. The identity, recovery, and portal checkpoint must be resolved before presenting the integration as ready for release.
 
 After approval, write the implementation plan in dependency order: provider contract verification, configuration and persistence, adapter and catalog, checkout and management, webhook synchronization, regression checks, and release evidence.
+
+## Implementation decisions
+
+Freemius checkout links have no remote session ID or established expiry. The shared contract now represents generated links explicitly, with local intent recovery through a persisted, environment-scoped customer binding. Unknown customer creation stays unresolved.
+
+Newly discovered payment periods are capped at one calendar billing cycle and the provider's deadline. Renewals reconstruct intervening verified payments in order, retaining the original subscription day for month-end and leap-year boundaries. Known payment periods cannot grow from manual license extensions. Expiry shortened before a paid period starts is revocation rather than a failed read. Sandbox verification must cover first synchronization, early and late renewals, and missed-event catch-up.
+
+The public product catalog is shared between sandbox and production checkout modes. Financial records and persisted remote references remain environment-scoped. The automatic audit verifies documented catalog facts; tax presentation and checkout discounts require separate manual release evidence because the documented catalog exposes no corresponding tax-presentation field. A green catalog audit does not complete those checks.
+
+`FREEMIUS_PORTAL_ENABLED` defaults to false until the operator verifies that self-service plan changes remain restricted. This setting is independent of the purchase kill switch.
