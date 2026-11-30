@@ -1,8 +1,25 @@
 import type { BillingChoice, BillingSnapshot } from "./billing.schema.js";
 import type { BillingProviderId } from "./routing.js";
 import { HttpError } from "../../plugins/errors.js";
+export interface CheckoutContext {
+  userId: string;
+  choice: BillingChoice;
+  customerId: string | null;
+}
+export type ProviderCheckout = {
+  url: string;
+  expiresAt: Date | null;
+  state?: "open" | "completed" | "closed";
+} & ({ kind?: "session"; id: string } | { kind: "link"; id: null });
 export interface ProviderReferences {
-  disputes?: Array<{ orderId: string; dispute: "open" | "lost" }>;
+  licenseIds?: string[];
+  failedRenewals?: Array<{ licenseId: string; occurredAt: Date }>;
+  deletedLicenseIds?: string[];
+  disputes?: Array<{
+    orderId: string;
+    dispute: "open" | "lost";
+    occurredAt?: Date;
+  }>;
   orders?: Array<{
     orderId: string;
     checkoutId?: string | null;
@@ -17,6 +34,7 @@ export interface ProviderReferences {
     attemptId: string;
     checkoutId: string | null;
     choice: BillingChoice;
+    createdAt?: Date;
   }>;
 }
 export interface BillingProvider {
@@ -29,15 +47,11 @@ export interface BillingProvider {
     choice: BillingChoice;
     attemptId: string;
     customerId?: string | null;
-  }): Promise<{
-    id: string;
-    url: string;
-    expiresAt: Date | null;
-    state?: "open" | "completed" | "closed";
-  }>;
+  }): Promise<ProviderCheckout>;
   findCheckout(
     attemptId: string,
     checkoutId?: string | null,
+    context?: CheckoutContext,
   ): Promise<ProviderCheckout | null>;
   updateCheckout?(input: {
     checkoutId: string;
@@ -50,9 +64,6 @@ export interface BillingProvider {
   }): Promise<void>;
   revokeSubscription(subscriptionId: string): Promise<void>;
 }
-export type ProviderCheckout = Awaited<
-  ReturnType<BillingProvider["createCheckout"]>
->;
 
 export type BillingProviders = Partial<
   Record<BillingProviderId, BillingProvider>
