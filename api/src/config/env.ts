@@ -200,9 +200,20 @@ const EnvSchema = z
       .max(35_791_394)
       .default(720),
     BILLING_ENABLED: bool,
-    BILLING_DEFAULT_PROVIDER: billingProviderIdSchema.default("creem"),
+    BILLING_DEFAULT_PROVIDER: billingProviderIdSchema.default("freemius"),
     BILLING_COUNTRY_PROVIDERS: countryRoutesSchema,
-    CREEM_ENABLED: bool.default(true),
+    FREEMIUS_ENABLED: bool.default(true),
+    FREEMIUS_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
+    FREEMIUS_API_KEY: z.string().default(""),
+    FREEMIUS_SECRET_KEY: z.string().default(""),
+    FREEMIUS_PUBLIC_KEY: z.string().default(""),
+    FREEMIUS_PRODUCT_ID: z.string().default(""),
+    FREEMIUS_PLUS_PLAN_ID: z.string().default(""),
+    FREEMIUS_PLUS_PRICING_ID: z.string().default(""),
+    FREEMIUS_PRO_PLAN_ID: z.string().default(""),
+    FREEMIUS_PRO_PRICING_ID: z.string().default(""),
+    FREEMIUS_PORTAL_ENABLED: bool,
+    CREEM_ENABLED: bool,
     POLAR_ENABLED: bool,
     CREEM_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
     CREEM_API_KEY: z.string().default(""),
@@ -321,6 +332,8 @@ const EnvSchema = z
     }
     const billingConfigured =
       env.BILLING_ENABLED ||
+      Boolean(env.FREEMIUS_API_KEY) ||
+      Boolean(env.FREEMIUS_PRODUCT_ID) ||
       Boolean(env.POLAR_ACCESS_TOKEN) ||
       Boolean(env.CREEM_API_KEY) ||
       products.some((key) => Boolean(env[key]));
@@ -362,6 +375,23 @@ const EnvSchema = z
           message: "Must be enabled for production billing quota enforcement",
         });
     }
+    if (env.FREEMIUS_ENABLED) {
+      const ids = ["FREEMIUS_PRODUCT_ID", "FREEMIUS_PLUS_PLAN_ID", "FREEMIUS_PLUS_PRICING_ID", "FREEMIUS_PRO_PLAN_ID", "FREEMIUS_PRO_PRICING_ID"] as const;
+      for (const key of ids) {
+        if (env[key] && !/^[1-9]\d*$/.test(env[key]))
+          ctx.addIssue({ code: "custom", path: [key], message: "Use a positive Freemius numeric ID" });
+      }
+      if (env.FREEMIUS_PLUS_PLAN_ID && env.FREEMIUS_PLUS_PLAN_ID === env.FREEMIUS_PRO_PLAN_ID)
+        ctx.addIssue({ code: "custom", path: ["FREEMIUS_PRO_PLAN_ID"], message: "Paid tiers must use distinct plans" });
+      if (Boolean(env.FREEMIUS_PRO_PLAN_ID) !== Boolean(env.FREEMIUS_PRO_PRICING_ID))
+        ctx.addIssue({ code: "custom", path: ["FREEMIUS_PRO_PRICING_ID"], message: "Pro requires both plan and pricing IDs" });
+      if (env.BILLING_ENABLED) {
+        for (const key of ["FREEMIUS_API_KEY", "FREEMIUS_SECRET_KEY", "FREEMIUS_PUBLIC_KEY", "FREEMIUS_PRODUCT_ID", "FREEMIUS_PLUS_PLAN_ID", "FREEMIUS_PLUS_PRICING_ID"] as const)
+          if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "Required for enabled Freemius purchases" });
+        if (env.FREEMIUS_PRO_PLAN_ID && !env.PRO_CHANNEL_URL)
+          ctx.addIssue({ code: "custom", path: ["PRO_CHANNEL_URL"], message: "Required when Pro billing is configured" });
+      }
+    }
     for (const provider of ["creem", "polar"] as const) {
       if (!providerEnabled(env, provider)) continue;
       const prefix = provider === "creem" ? "CREEM" : "POLAR";
@@ -400,6 +430,7 @@ const EnvSchema = z
     if (
       env.BILLING_ENABLED &&
       env.PRO_CHANNEL_URL &&
+      !(env.FREEMIUS_ENABLED && env.FREEMIUS_PRO_PLAN_ID && env.FREEMIUS_PRO_PRICING_ID) &&
       !(["creem", "polar"] as const).some((provider) => {
         const keys = providerProducts(provider === "creem" ? "CREEM" : "POLAR");
         return providerEnabled(env, provider) && env[keys[2]] && env[keys[3]];

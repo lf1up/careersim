@@ -156,6 +156,7 @@ describe("loadEnv", () => {
 describe("billing configuration", () => {
   const enabled = {
     ...baseEnv,
+    FREEMIUS_ENABLED: "false",
     BILLING_ENABLED: "true",
     CREEM_ENABLED: "false",
     POLAR_ENABLED: "true",
@@ -300,7 +301,7 @@ describe("billing configuration", () => {
   });
   it("requires private keys and Plus products only when enabled", () => {
     expect(() => loadEnv({ ...baseEnv, BILLING_ENABLED: "true" })).toThrow(
-      /CREEM_API_KEY/,
+      /FREEMIUS_API_KEY/,
     );
     expect(loadEnv(enabled).BILLING_ENABLED).toBe(true);
   });

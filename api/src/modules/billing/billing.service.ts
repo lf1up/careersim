@@ -10,6 +10,7 @@ import {
 import { HttpError } from "../../plugins/errors.js";
 import {
   billingSnapshotSchema,
+  billingChoiceSchema,
   type BillingAccount,
   type BillingChoice,
   type CheckoutChoice,
@@ -273,9 +274,26 @@ export function createBillingService({
           // A committed intent survives network failure or process death. Never
           // repeat create blindly when the provider's outcome is unknown.
           try {
+            const [binding] = await tx
+              .select()
+              .from(billingProviderCustomers)
+              .where(
+                and(
+                  eq(billingProviderCustomers.userId, userId),
+                  eq(billingProviderCustomers.provider, attempt.provider),
+                ),
+              );
             checkout = await provider.findCheckout(
               attempt.attemptId,
               attempt.checkoutId,
+              {
+                userId,
+                choice: billingChoiceSchema.parse({
+                  tier: attempt.tier,
+                  interval: attempt.interval,
+                }),
+                customerId: binding?.customerId ?? null,
+              },
             );
           } catch (error) {
             if (error instanceof HttpError) throw error;
@@ -327,7 +345,7 @@ export function createBillingService({
             "billing_checkout_conflict",
             "Your existing checkout must be completed or closed before choosing another billing country. Contact support if needed.",
           );
-        if (!provider.updateCheckout) {
+        if (!provider.updateCheckout || checkout.id === null) {
           if (
             attempt.tier !== choice.tier ||
             attempt.interval !== choice.interval

@@ -4,6 +4,7 @@ import { createPolarProvider } from "../src/modules/billing/polar.js";
 
 const config = () =>
   loadEnv({
+    FREEMIUS_ENABLED: "false",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",

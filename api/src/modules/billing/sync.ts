@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.js";
 import {
   billingCustomers,
@@ -101,23 +101,70 @@ export async function providerReferences(
     .select({
       orderId: billingWebhookInbox.orderId,
       dispute: billingWebhookInbox.dispute,
+      disputeAt: billingWebhookInbox.occurredAt,
     })
     .from(billingWebhookInbox)
     .where(
       and(
-        eq(billingWebhookInbox.userId, userId),
+        or(
+          eq(billingWebhookInbox.userId, userId),
+          customer?.customerId
+            ? eq(billingWebhookInbox.customerId, customer.customerId)
+            : undefined,
+        ),
         eq(billingWebhookInbox.provider, provider),
         isNull(billingWebhookInbox.processedAt),
         inArray(billingWebhookInbox.dispute, ["open", "lost"]),
       ),
     );
+  const lifecycle = await tx
+    .select({
+      licenseId: billingWebhookInbox.licenseId,
+      deleted: billingWebhookInbox.licenseDeleted,
+      eventType: billingWebhookInbox.eventType,
+      occurredAt: billingWebhookInbox.occurredAt,
+    })
+    .from(billingWebhookInbox)
+    .where(
+      and(
+        or(
+          eq(billingWebhookInbox.userId, userId),
+          isNull(billingWebhookInbox.userId),
+        ),
+        eq(billingWebhookInbox.provider, provider),
+        or(
+          eq(billingWebhookInbox.licenseDeleted, 1),
+          inArray(billingWebhookInbox.eventType, [
+            "subscription.renewal.failed",
+            "subscription.renewal.failed.last",
+          ]),
+        ),
+      ),
+    );
   return {
+    licenseIds: subscriptions.flatMap((row) =>
+      row.licenseId ? [row.licenseId] : [],
+    ),
+    deletedLicenseIds: lifecycle.flatMap((row) =>
+      row.deleted && row.licenseId ? [row.licenseId] : [],
+    ),
+    failedRenewals: lifecycle.flatMap((row) =>
+      !row.deleted && row.licenseId && row.occurredAt
+        ? [{ licenseId: row.licenseId, occurredAt: row.occurredAt }]
+        : [],
+    ),
     disputes: [
       ...orders.map(({ billing_orders: row }) => row),
       ...pendingDisputes,
     ].flatMap((row) =>
       row.orderId && (row.dispute === "open" || row.dispute === "lost")
-        ? [{ orderId: row.orderId, dispute: row.dispute }]
+        ? [
+            {
+              orderId: row.orderId,
+              dispute: row.dispute,
+              ...(row.disputeAt ? { occurredAt: row.disputeAt } : {}),
+            },
+          ]
         : [],
     ),
     orders: orders.map(({ billing_orders: row }) => ({
@@ -133,6 +180,7 @@ export async function providerReferences(
     checkouts: attempts.map((row) => ({
       attemptId: row.attemptId,
       checkoutId: row.checkoutId,
+      createdAt: row.createdAt,
       choice: billingChoiceSchema.parse({
         tier: row.tier,
         interval: row.interval,
@@ -161,6 +209,9 @@ function mergeDispute(
   return {
     ...incoming,
     dispute,
+    ...(dispute !== incoming.dispute && previous?.disputeAt
+      ? { disputeAt: previous.disputeAt }
+      : {}),
     refundedAmount: mergeRefundedAmount(
       incoming.refundedAmount,
       previous?.refundedAmount,
@@ -290,6 +341,82 @@ export function createBillingSync({
           billingSnapshotSchema.parse(row.snapshot ?? { kind: "none" }),
         ]),
       );
+      // Signed suspensions remain effective when the following provider read fails.
+      for (const [provider, snapshot] of snapshots) {
+        if (snapshot.kind !== "subscription") continue;
+        const evidence = deliveries.filter((row) => row.provider === provider);
+        const revoked =
+          snapshot.revoked ||
+          evidence.some(
+            (row) =>
+              row.licenseDeleted === 1 && row.licenseId === snapshot.licenseId,
+          );
+        const orders = snapshot.orders.map((order) => {
+          const suspension = evidence
+            .filter(
+              (row) =>
+                row.orderId === order.orderId &&
+                (row.dispute === "open" || row.dispute === "lost"),
+            )
+            .sort(
+              (a, b) =>
+                (b.occurredAt?.getTime() ?? Infinity) -
+                (a.occurredAt?.getTime() ?? Infinity),
+            )[0];
+          if (
+            !suspension ||
+            (order.disputeAt &&
+              suspension.occurredAt &&
+              order.disputeAt >= suspension.occurredAt)
+          )
+            return order;
+          return {
+            ...order,
+            dispute:
+              suspension.dispute === "lost"
+                ? ("lost" as const)
+                : ("open" as const),
+            disputeAt: suspension.occurredAt,
+          };
+        });
+        if (
+          revoked === snapshot.revoked &&
+          orders.every((order, index) => order === snapshot.orders[index])
+        )
+          continue;
+        const restricted: BillingSnapshot = {
+          ...snapshot,
+          revoked,
+          orders,
+          paidPeriod:
+            orders.find(
+              (order) => order.orderId === snapshot.paidPeriod?.orderId,
+            ) ?? snapshot.paidPeriod,
+        };
+        snapshots.set(provider, restricted);
+        await tx
+          .update(billingProviderCustomers)
+          .set({ snapshot: restricted })
+          .where(
+            and(
+              eq(billingProviderCustomers.userId, userId),
+              eq(billingProviderCustomers.provider, provider),
+            ),
+          );
+        for (const [index, order] of orders.entries()) {
+          if (order === snapshot.orders[index]) continue;
+          await tx
+            .update(billingOrders)
+            .set({ dispute: order.dispute, disputeAt: order.disputeAt })
+            .where(
+              and(
+                eq(billingOrders.provider, provider),
+                eq(billingOrders.orderId, order.orderId),
+                eq(billingOrders.subscriptionId, snapshot.subscriptionId),
+              ),
+            );
+        }
+      }
       const relevant = new Set<BillingProviderId>([
         ...(requestedProvider ? [requestedProvider] : []),
         ...(providers[config.BILLING_DEFAULT_PROVIDER]
@@ -409,9 +536,17 @@ export function createBillingSync({
             );
             if (
               order &&
-              (delivery.dispute === "open" || delivery.dispute === "lost")
-            )
+              (delivery.dispute === "open" || delivery.dispute === "lost") &&
+              !(
+                provider === "freemius" &&
+                order.disputeAt &&
+                delivery.occurredAt &&
+                order.disputeAt >= delivery.occurredAt
+              )
+            ) {
               order.dispute = delivery.dispute;
+              if (delivery.occurredAt) order.disputeAt = delivery.occurredAt;
+            }
           }
           const paidPeriod =
             orders
@@ -459,6 +594,7 @@ export function createBillingSync({
             .values({
               provider,
               subscriptionId,
+              licenseId: snapshot.licenseId,
               userId,
               productId: snapshot.productId,
               status: snapshot.status,
@@ -473,6 +609,7 @@ export function createBillingSync({
               ],
               set: {
                 productId: snapshot.productId,
+                licenseId: snapshot.licenseId,
                 status: snapshot.status,
                 paidThrough: paidPeriod?.end ?? null,
                 revokePending:
@@ -509,12 +646,14 @@ export function createBillingSync({
                 totalAmount: order.totalAmount,
                 refundedAmount: order.refundedAmount,
                 dispute: order.dispute,
+                disputeAt: order.disputeAt,
               })
               .onConflictDoUpdate({
                 target: [billingOrders.provider, billingOrders.orderId],
                 set: {
                   refundedAmount: order.refundedAmount,
                   dispute: order.dispute,
+                  disputeAt: order.disputeAt,
                   ...(order.checkoutId ? { checkoutId: order.checkoutId } : {}),
                 },
               });
@@ -525,14 +664,22 @@ export function createBillingSync({
             .where(
               and(
                 eq(billingWebhookInbox.provider, provider),
-                eq(billingWebhookInbox.customerId, snapshot.customerId),
+                or(
+                  eq(billingWebhookInbox.customerId, snapshot.customerId),
+                  snapshot.licenseId
+                    ? eq(billingWebhookInbox.licenseId, snapshot.licenseId)
+                    : undefined,
+                ),
                 isNull(billingWebhookInbox.userId),
               ),
             );
           const paidCheckoutIds = orders.flatMap((order) =>
             order.checkoutId ? [order.checkoutId] : [],
           );
-          if (paidCheckoutIds.length)
+          const paidAttemptIds = orders.flatMap((order) =>
+            order.attemptId ? [order.attemptId] : [],
+          );
+          if (paidCheckoutIds.length || paidAttemptIds.length)
             await tx
               .update(billingCheckoutAttempts)
               .set({ status: "completed" })
@@ -540,7 +687,20 @@ export function createBillingSync({
                 and(
                   eq(billingCheckoutAttempts.provider, provider),
                   eq(billingCheckoutAttempts.userId, userId),
-                  inArray(billingCheckoutAttempts.checkoutId, paidCheckoutIds),
+                  or(
+                    paidCheckoutIds.length
+                      ? inArray(
+                          billingCheckoutAttempts.checkoutId,
+                          paidCheckoutIds,
+                        )
+                      : undefined,
+                    paidAttemptIds.length
+                      ? inArray(
+                          billingCheckoutAttempts.attemptId,
+                          paidAttemptIds,
+                        )
+                      : undefined,
+                  ),
                   inArray(billingCheckoutAttempts.status, [
                     "creating",
                     "pending",
