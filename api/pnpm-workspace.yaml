@@ -23,3 +23,5 @@ overrides:
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2 <2.0.0'
   vite@>=8.0.0 <8.2.4: '>=8.2.4 <9.0.0'
   minimatch@>=10.0.0 <11.0.1: '>=11.0.1 <12.0.0'
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f via argon2 > cross-env.
+  cross-spawn@>=7.0.0 <7.1.2: '>=7.1.2 <8.0.0'
