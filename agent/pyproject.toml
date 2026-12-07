@@ -82,8 +82,9 @@ constraint-dependencies = [
     "opentelemetry-api>=1.45.1",
     # PYSEC-2026-4322 / CVE-2026-111497. Transitive via gradio. Decoder OOB write.
     "brotli>=1.2.1",
-    # CVE-2026-112940 and related. Transitive via huggingface-hub. huggingface-hub allows >=3.10.
-    "filelock>=4.2.1",
+    # CVE-2026-112940 and the December 2026 filelock set (fixed in 4.3.0, latest 4.3.3).
+    # Transitive via huggingface-hub and torch. Both allow an unpinned filelock.
+    "filelock>=4.3.3",
 ]
 
 [build-system]
