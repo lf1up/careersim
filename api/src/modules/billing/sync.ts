@@ -508,14 +508,34 @@ export function createBillingSync({
           const previousById = new Map(
             existing.map((order) => [order.orderId, order]),
           );
+          const previousSnapshot = billingSnapshotSchema.parse(
+            previousCustomer?.snapshot ?? { kind: "none" },
+          );
+          const knownAttempts = new Map(
+            previousSnapshot.kind === "subscription" &&
+              previousSnapshot.subscriptionId === subscriptionId
+              ? previousSnapshot.orders.map((order) => [
+                  order.orderId,
+                  order.attemptId,
+                ])
+              : [],
+          );
           const orders = snapshot.orders.map((order) =>
-            mergeDispute(order, previousById.get(order.orderId)),
+            mergeDispute(
+              {
+                ...order,
+                attemptId: order.attemptId ?? knownAttempts.get(order.orderId),
+              },
+              previousById.get(order.orderId),
+            ),
           );
           for (const previous of existing)
             if (!orders.some((order) => order.orderId === previous.orderId))
               orders.push({
                 orderId: previous.orderId,
                 checkoutId: previous.checkoutId,
+                attemptId: knownAttempts.get(previous.orderId),
+                disputeAt: previous.disputeAt ?? undefined,
                 productId: previous.productId,
                 start: previous.periodStart,
                 end: previous.periodEnd,
@@ -570,7 +590,10 @@ export function createBillingSync({
                 (attempt) =>
                   attempt.provider === provider &&
                   orders.some(
-                    (order) => order.checkoutId === attempt.checkoutId,
+                    (order) =>
+                      order.attemptId === attempt.attemptId ||
+                      (Boolean(attempt.checkoutId) &&
+                        order.checkoutId === attempt.checkoutId),
                   ),
               )
               .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];

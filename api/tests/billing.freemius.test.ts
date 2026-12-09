@@ -292,7 +292,7 @@ describe("Freemius payment normalization", () => {
     ["currency", { currency: "eur" }],
     ["plan", { plan_id: "999" }],
     ["pricing", { pricing_id: "999" }],
-  ])("rejects a payment with mismatched %s", async (_label, fields) => {
+  ])("rejects a payment with mismatched %s", async (label, fields) => {
     const { db, userId } = await setup();
     await expect(
       createFreemiusProvider(
@@ -300,7 +300,12 @@ describe("Freemius payment normalization", () => {
         db,
         transport({ payments: [{ ...fsPayment, ...fields }] }),
       ).fetchSnapshot(userId, refs),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({
+      code:
+        label === "plan" || label === "pricing"
+          ? "billing_provider_error"
+          : "billing_identity_mismatch",
+    });
   });
   it("keeps a canceled subscription paid through license expiry", async () => {
     const { db, userId } = await setup();

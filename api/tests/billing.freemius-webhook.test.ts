@@ -29,16 +29,14 @@ beforeEach(async () => {
   await handle.db
     .insert(billingProviderCustomers)
     .values({ userId, provider: "freemius", customerId: "sandbox:10" });
-  await handle.db
-    .insert(billingSubscriptions)
-    .values({
-      userId,
-      provider: "freemius",
-      subscriptionId: "sandbox:30",
-      licenseId: "sandbox:20",
-      productId: "freemius:sandbox:100:200:201:month",
-      status: "active",
-    });
+  await handle.db.insert(billingSubscriptions).values({
+    userId,
+    provider: "freemius",
+    subscriptionId: "sandbox:30",
+    licenseId: "sandbox:20",
+    productId: "freemius:sandbox:100:200:201:month",
+    status: "active",
+  });
   app = Fastify();
   syncCustomer.mockClear();
   await app.register(freemiusBillingWebhookRoutes, {
@@ -68,16 +66,19 @@ function event(
     data,
   };
 }
-function deliver(value: unknown, valid = true) {
+function deliver(value: unknown, valid: boolean | string = true) {
   const payload = JSON.stringify(value);
   return app.inject({
     method: "POST",
     url: "/billing/webhook/freemius",
     headers: {
       "content-type": "application/json",
-      "x-signature": valid
-        ? createHmac("sha256", secret).update(payload).digest("hex")
-        : "bad",
+      "x-signature":
+        typeof valid === "string"
+          ? valid
+          : valid
+            ? createHmac("sha256", secret).update(payload).digest("hex")
+            : "bad",
     },
     payload,
   });
@@ -85,6 +86,14 @@ function deliver(value: unknown, valid = true) {
 it("rejects forged raw-body signatures before persisting evidence", async () => {
   expect((await deliver(event(), false)).statusCode).toBe(403);
   expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+});
+it("rejects a correctly shaped signature made with another key", async () => {
+  const signature = createHmac("sha256", "incorrect fixture key")
+    .update(JSON.stringify(event()))
+    .digest("hex");
+  expect((await deliver(event(), signature)).statusCode).toBe(403);
+  expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+  expect(syncCustomer).not.toHaveBeenCalled();
 });
 it("binds events by stored customer identity and persists provider-scoped event IDs", async () => {
   expect((await deliver(event())).statusCode).toBe(200);
