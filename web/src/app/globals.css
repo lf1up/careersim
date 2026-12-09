@@ -106,11 +106,27 @@ code {
 }
 
 .retro-btn-base {
-  @apply inline-flex items-center justify-center border-2 border-black shadow-retro-3 enabled:hover:translate-x-[1px] enabled:hover:translate-y-[1px] enabled:hover:shadow-retro-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-retro-1 transition-[transform,box-shadow] duration-150 ease-out;
+  @apply inline-flex items-center justify-center border-2 border-black shadow-retro-3 transition-[transform,box-shadow] duration-150 ease-out;
 }
 
 .dark .retro-btn-base {
-  @apply border-retro-ink-dark shadow-retro-dark-3 enabled:hover:shadow-retro-dark-2 active:shadow-retro-dark-1;
+  @apply border-retro-ink-dark shadow-retro-dark-3;
+}
+
+.retro-btn-base:where(a[href], :enabled):hover {
+  @apply translate-x-[1px] translate-y-[1px] shadow-retro-2;
+}
+
+.dark .retro-btn-base:where(a[href], :enabled):hover {
+  @apply shadow-retro-dark-2;
+}
+
+.retro-btn-base:where(a[href], :enabled):active {
+  @apply translate-x-[2px] translate-y-[2px] shadow-retro-1;
+}
+
+.dark .retro-btn-base:where(a[href], :enabled):active {
+  @apply shadow-retro-dark-1;
 }
 
 .retro-input {
