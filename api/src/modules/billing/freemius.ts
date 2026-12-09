@@ -277,6 +277,8 @@ export function createFreemiusProvider(
         .from(users)
         .where(eq(users.id, input.userId));
       if (!user?.email || !user.verifiedAt) mismatch();
+      if (!input.claimExpiresAt || input.claimExpiresAt <= new Date())
+        mismatch();
       const verifiedAt = user.verifiedAt.getTime();
       const customer = await call(
         "users.json",
@@ -530,7 +532,7 @@ export function createFreemiusProvider(
           dispute = pending.dispute;
           disputeAt = pending.occurredAt ?? disputeAt;
         }
-        const attempt = references.checkouts.find(
+        const candidates = references.checkouts.filter(
           (a) =>
             a.createdAt &&
             payment.created.getTime() >=
@@ -538,6 +540,7 @@ export function createFreemiusProvider(
             a.choice.tier === paymentChoice.tier &&
             a.choice.interval === paymentChoice.interval,
         );
+        const attempt = candidates.length === 1 ? candidates[0] : undefined;
         orders.push({
           orderId: reference(payment.id),
           productId: productForChoice(config, paymentChoice, "freemius"),

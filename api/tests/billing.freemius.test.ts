@@ -208,6 +208,26 @@ describe("Freemius checkout", () => {
   });
 });
 
+describe("Freemius creation claims", () => {
+  it.each([undefined, new Date("2026-11-15T11:59:59Z")])(
+    "rejects an absent or expired claim before creating a customer",
+    async (claimExpiresAt) => {
+      const { db, userId, attemptId } = await setup();
+      const request = transport();
+      await expect(
+        createFreemiusProvider(freemiusConfig(), db, request).createCheckout({
+          userId,
+          choice,
+          attemptId,
+          claimExpiresAt,
+        }),
+      ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+      expect(request).not.toHaveBeenCalled();
+      expect(await db.select().from(billingProviderCustomers)).toEqual([]);
+    },
+  );
+});
+
 describe("Freemius payment normalization", () => {
   it("joins verified payment, license and subscription ownership into a paid snapshot", async () => {
     const { db, userId } = await setup();
@@ -273,7 +293,7 @@ describe("Freemius payment normalization", () => {
       });
     },
   );
-  it.each([0, -1, 9.001])(
+  it.each([0, -1, 9.001, 21_474_836.48, Number.MAX_VALUE])(
     "rejects an invalid original payment amount of %s",
     async (gross) => {
       const { db, userId } = await setup();
@@ -852,5 +872,208 @@ describe("Freemius payment normalization", () => {
       provider.revokeSubscription("production:30"),
     ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
     expect(request).not.toHaveBeenCalled();
+  });
+  it.each([
+    { currency: "eur" },
+    { plan_id: "999" },
+    { trial_ends: "2026-12-01 00:00:00" },
+  ])("rejects unsupported subscription terms: %j", async (fields) => {
+    const { db, userId } = await setup();
+    await expect(
+      createFreemiusProvider(
+        freemiusConfig(),
+        db,
+        transport({ sub: { ...fsSubscription, ...fields } }),
+      ).fetchSnapshot(userId, refs),
+    ).rejects.toMatchObject({ code: "billing_provider_error" });
+  });
+  it.each([
+    { id: "99" },
+    { plan_id: "999" },
+    { pricing_id: "999" },
+    { expiration: null },
+  ])(
+    "rejects a license that does not establish the subscribed term: %j",
+    async (fields) => {
+      const { db, userId } = await setup();
+      await expect(
+        createFreemiusProvider(
+          freemiusConfig(),
+          db,
+          transport({ license: { ...fsLicense, ...fields } }),
+        ).fetchSnapshot(userId, refs),
+      ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+    },
+  );
+  it.each(["not-a-date", "2026-11-01T00:00:00Z"])(
+    "validates ISO payment timestamps: %s",
+    async (created) => {
+      const { db, userId } = await setup();
+      const pending = createFreemiusProvider(
+        freemiusConfig(),
+        db,
+        transport({ payments: [{ ...fsPayment, created }] }),
+      ).fetchSnapshot(userId, refs);
+      if (created === "not-a-date")
+        await expect(pending).rejects.toMatchObject({
+          code: "billing_provider_error",
+        });
+      else
+        await expect(pending).resolves.toMatchObject({
+          paidPeriod: { start: new Date(created) },
+        });
+    },
+  );
+  it("does not bind a create response for a different verified email", async () => {
+    const { db, userId, attemptId, claimExpiresAt } = await setup();
+    await expect(
+      createFreemiusProvider(freemiusConfig(), db, async () =>
+        Response.json({ id: "10", email: "other@test.local" }),
+      ).createCheckout({ userId, choice, attemptId, claimExpiresAt }),
+    ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+    expect(await db.select().from(billingProviderCustomers)).toEqual([]);
+  });
+  it("rejects malformed financial collections rather than treating them as empty", async () => {
+    const { db, userId } = await setup();
+    await expect(
+      createFreemiusProvider(freemiusConfig(), db, async () =>
+        Response.json({ subscriptions: null }),
+      ).fetchSnapshot(userId, refs),
+    ).rejects.toMatchObject({ code: "billing_provider_error" });
+  });
+  it.each(["sandbox:10", "production:not-a-number"])(
+    "rejects an invalid production customer reference %s",
+    async (customerId) => {
+      const { db, userId } = await setup();
+      const request = transport();
+      await expect(
+        createFreemiusProvider(
+          { ...freemiusConfig(), FREEMIUS_ENVIRONMENT: "production" },
+          db,
+          request,
+        ).fetchSnapshot(userId, { ...refs, customerId }),
+      ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+  it("generates a production Pro annual checkout with the configured pricing", async () => {
+    const { db, userId } = await setup();
+    const result = await createFreemiusProvider(
+      { ...freemiusConfig(), FREEMIUS_ENVIRONMENT: "production" },
+      db,
+      transport(),
+    ).createCheckout({
+      userId,
+      choice: { tier: "pro", interval: "year" },
+      attemptId: randomUUID(),
+      customerId: "production:10",
+    });
+    const url = new URL(result.url);
+    expect(url.searchParams.get("plan_id")).toBe("300");
+    expect(url.searchParams.get("pricing_id")).toBe("301");
+    expect(url.searchParams.get("billing_cycle")).toBe("annual");
+    expect(url.searchParams.has("sandbox")).toBe(false);
+  });
+  it("uses the newest dispute decision even when provider events share a timestamp", async () => {
+    const { db, userId } = await setup();
+    const snapshot = await createFreemiusProvider(
+      freemiusConfig(),
+      db,
+      transport({
+        payments: [
+          fsPayment,
+          { ...fsPayment, id: "41", type: "disputed", bound_payment_id: "40" },
+          {
+            ...fsPayment,
+            id: "42",
+            type: "won_dispute",
+            bound_payment_id: "40",
+          },
+        ],
+      }),
+    ).fetchSnapshot(userId, refs);
+    expect(snapshot).toMatchObject({ paidPeriod: { dispute: "won" } });
+  });
+  it("retains an undated signed suspension ahead of older dated evidence", async () => {
+    const { db, userId } = await setup();
+    const snapshot = await createFreemiusProvider(
+      freemiusConfig(),
+      db,
+      transport(),
+    ).fetchSnapshot(userId, {
+      ...refs,
+      disputes: [
+        {
+          orderId: "sandbox:40",
+          dispute: "open",
+          occurredAt: new Date("2026-11-01Z"),
+        },
+        { orderId: "sandbox:40", dispute: "lost" },
+      ],
+    });
+    expect(snapshot).toMatchObject({ paidPeriod: { dispute: "lost" } });
+  });
+  it("blocks access when authoritative data contains two payable subscriptions", async () => {
+    const { db, userId } = await setup();
+    const original = transport();
+    const request: typeof fetch = async (input, init) =>
+      String(input).includes("/subscriptions.json")
+        ? Response.json({
+            subscriptions: [fsSubscription, { ...fsSubscription, id: "31" }],
+          })
+        : String(input).includes("/payments.json")
+          ? Response.json({
+              payments: [
+                fsPayment,
+                { ...fsPayment, id: "42", subscription_id: "31" },
+              ],
+            })
+          : original(input, init);
+    await expect(
+      createFreemiusProvider(freemiusConfig(), db, request).fetchSnapshot(
+        userId,
+        refs,
+      ),
+    ).rejects.toMatchObject({ code: "billing_duplicate_subscriptions" });
+  });
+
+  it("synchronizes a production Pro subscription and verified billing country", async () => {
+    const { db, userId } = await setup();
+    const snapshot = await createFreemiusProvider(
+      { ...freemiusConfig(), FREEMIUS_ENVIRONMENT: "production" },
+      db,
+      transport({
+        sub: {
+          ...fsSubscription,
+          environment: 0,
+          plan_id: "300",
+          pricing_id: "301",
+          billing_cycle: 12,
+          country_code: "US",
+          next_payment: "2027-11-01 00:00:00",
+        },
+        license: {
+          ...fsLicense,
+          environment: 0,
+          plan_id: "300",
+          pricing_id: "301",
+          expiration: "2027-11-01 00:00:00",
+        },
+        payments: [
+          {
+            ...fsPayment,
+            environment: 0,
+            plan_id: "300",
+            pricing_id: "301",
+            gross: 90,
+          },
+        ],
+      }),
+    ).fetchSnapshot(userId, { ...refs, customerId: "production:10" });
+    expect(snapshot).toMatchObject({
+      choice: { tier: "pro", interval: "year" },
+      billingCountry: "US",
+      paidPeriod: { totalAmount: 9000 },
+    });
   });
 });

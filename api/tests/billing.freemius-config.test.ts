@@ -98,6 +98,34 @@ describe("Freemius configuration", () => {
       loadEnv({ ...base, ...freemiusSettings, FREEMIUS_PRO_PRICING_ID: "201" }),
     ).toThrow();
   });
+  it.each(["0", "-1", "abc"])(
+    "rejects a non-positive Freemius ID: %s",
+    (value) => {
+      expect(() =>
+        loadEnv({ ...base, ...freemiusSettings, FREEMIUS_PLUS_PLAN_ID: value }),
+      ).toThrow();
+    },
+  );
+  it("requires the Pro contact channel before enabling Pro billing", () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        ...freemiusSettings,
+        BILLING_ENABLED: "true",
+        PRO_CHANNEL_URL: "",
+      }),
+    ).toThrow();
+  });
+  it.each([
+    "FREEMIUS_PRODUCT_ID",
+    "FREEMIUS_PLUS_PLAN_ID",
+    "FREEMIUS_PLUS_PRICING_ID",
+  ])("does not construct a purchasable product without %s", (key) => {
+    const config = loadEnv({ ...base, ...freemiusSettings, [key]: "" });
+    expect(productForChoice(config, { tier: "plus", interval: "month" })).toBe(
+      "",
+    );
+  });
   it("does not advertise gated Freemius plans", () => {
     const config = loadEnv({
       ...base,

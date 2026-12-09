@@ -1,4 +1,13 @@
-import { and, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+} from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.js";
 import {
   billingCustomers,
@@ -74,11 +83,17 @@ export async function providerReferences(
       and(
         eq(billingCheckoutAttempts.userId, userId),
         eq(billingCheckoutAttempts.provider, provider),
-        inArray(billingCheckoutAttempts.status, [
-          "creating",
-          "pending",
-          "ambiguous",
-        ]),
+        or(
+          inArray(billingCheckoutAttempts.status, [
+            "creating",
+            "pending",
+            "ambiguous",
+          ]),
+          and(
+            eq(billingCheckoutAttempts.provider, "freemius"),
+            isNotNull(billingCheckoutAttempts.url),
+          ),
+        ),
       ),
     );
   const orders = await tx
@@ -201,6 +216,18 @@ function mergeDispute(
   incoming: PaidOrder,
   previous?: typeof billingOrders.$inferSelect,
 ): PaidOrder {
+  if (
+    previous?.disputeAt &&
+    (!incoming.disputeAt || previous.disputeAt >= incoming.disputeAt) &&
+    (previous.dispute === "open" ||
+      previous.dispute === "lost" ||
+      previous.dispute === "won")
+  )
+    incoming = {
+      ...incoming,
+      dispute: previous.dispute,
+      disputeAt: previous.disputeAt,
+    };
   const dispute =
     incoming.dispute === "none" &&
     (previous?.dispute === "open" || previous?.dispute === "lost")

@@ -171,3 +171,153 @@ it("retains acknowledged work when authoritative synchronization fails", async (
     (await handle.db.select().from(billingWebhookInbox))[0]?.processedAt,
   ).toBeNull();
 });
+
+it.each([
+  [{ ...event(), created: "invalid" }, 400],
+  [event("user.updated"), 200],
+  [{ ...event(), user_id: "99" }, 409],
+  [
+    event("license.created", { license: { ...fsLicense, plugin_id: "999" } }),
+    400,
+  ],
+  [
+    event("license.created", {
+      license: { ...fsLicense, environment: undefined },
+    }),
+    400,
+  ],
+  [event("license.deleted", { license: false }), 400],
+])(
+  "rejects or ignores unrelated signed evidence without persisting it: %j",
+  async (value, status) => {
+    expect((await deliver(value)).statusCode).toBe(status);
+    expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+    expect(syncCustomer).not.toHaveBeenCalled();
+  },
+);
+it("rejects a signed body that is not valid JSON", async () => {
+  const payload = "{";
+  const response = await app.inject({
+    method: "POST",
+    url: "/billing/webhook/freemius",
+    payload,
+    headers: {
+      "content-type": "application/json",
+      "x-signature": createHmac("sha256", secret).update(payload).digest("hex"),
+    },
+  });
+  expect(response.statusCode).toBe(400);
+  expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+});
+it("rejects a license owned by a different account from the signed customer", async () => {
+  const otherId = randomUUID();
+  await handle.db
+    .insert(users)
+    .values({ id: otherId, email: "other@test.local" });
+  await handle.db.insert(billingSubscriptions).values({
+    userId: otherId,
+    provider: "freemius",
+    subscriptionId: "sandbox:31",
+    licenseId: "sandbox:21",
+    productId: "freemius:sandbox:100:200:201:month",
+    status: "active",
+  });
+  expect(
+    (
+      await deliver(
+        event("license.created", { license: { ...fsLicense, id: "21" } }),
+      )
+    ).statusCode,
+  ).toBe(409);
+  expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+});
+it.each([
+  ["payment.dispute.lost", "lost"],
+  ["payment.dispute.won", "won"],
+])("records %s against its original payment", async (type, dispute) => {
+  expect(
+    (
+      await deliver(
+        event(type, {
+          payment: { ...fsPayment, id: "41", bound_payment_id: "40" },
+        }),
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect(await handle.db.select().from(billingWebhookInbox)).toMatchObject([
+    { orderId: "sandbox:40", dispute },
+  ]);
+});
+it("keeps an early subscription event without customer or license ownership pending", async () => {
+  expect(
+    (
+      await deliver(
+        event("subscription.created", {
+          subscription: { id: "31", environment: 1 },
+        }),
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect(await handle.db.select().from(billingWebhookInbox)).toMatchObject([
+    { userId: null, customerId: null, licenseId: null },
+  ]);
+  expect(syncCustomer).not.toHaveBeenCalled();
+});
+it("does not acknowledge a disabled provider", async () => {
+  await app.close();
+  app = Fastify();
+  await app.register(freemiusBillingWebhookRoutes, {
+    db: handle.db,
+    enabled: false,
+    secret,
+    productId: "100",
+    environment: "sandbox",
+    syncCustomer,
+  });
+  expect((await deliver(event())).statusCode).toBe(503);
+  expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+});
+
+it("fails closed when the webhook secret is not configured", async () => {
+  await app.close();
+  app = Fastify();
+  await app.register(freemiusBillingWebhookRoutes, {
+    db: handle.db,
+    enabled: true,
+    secret: "",
+    productId: "100",
+    environment: "sandbox",
+    syncCustomer,
+  });
+  expect((await deliver(event())).statusCode).toBe(403);
+  expect(await handle.db.select().from(billingWebhookInbox)).toEqual([]);
+});
+
+it("keeps production webhook identity separate from an existing sandbox binding", async () => {
+  await app.close();
+  app = Fastify();
+  await app.register(freemiusBillingWebhookRoutes, {
+    db: handle.db,
+    enabled: true,
+    secret,
+    productId: "100",
+    environment: "production",
+    syncCustomer,
+  });
+  expect(
+    (
+      await deliver(
+        event("license.created", { license: { ...fsLicense, environment: 0 } }),
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect(await handle.db.select().from(billingWebhookInbox)).toMatchObject([
+    {
+      eventId: "production:50",
+      customerId: "production:10",
+      licenseId: "production:20",
+      userId: null,
+    },
+  ]);
+  expect(syncCustomer).not.toHaveBeenCalled();
+});
