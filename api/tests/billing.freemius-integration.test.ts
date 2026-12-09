@@ -199,7 +199,11 @@ it("retains synchronization and verified portal access when the purchase gate is
   config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED = false;
   config.BILLING_ENABLED = false;
   config.FREEMIUS_PORTAL_ENABLED = true;
-  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  state.canceled = true;
+  expect(await billing.refresh(userId)).toMatchObject({
+    tier: "plus",
+    cancelAtPeriodEnd: true,
+  });
   await expect(billing.portal(userId)).resolves.toEqual({
     url: "https://customers.freemius.com/login?token=fixture",
   });
