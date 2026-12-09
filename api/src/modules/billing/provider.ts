@@ -46,6 +46,7 @@ export interface BillingProvider {
     userId: string;
     choice: BillingChoice;
     attemptId: string;
+    claimExpiresAt?: Date;
     customerId?: string | null;
   }): Promise<ProviderCheckout>;
   findCheckout(

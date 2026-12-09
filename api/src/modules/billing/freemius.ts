@@ -2,7 +2,11 @@ import { Freemius } from "@freemius/sdk";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "../../db/client.js";
-import { billingProviderCustomers, users } from "../../db/schema.js";
+import {
+  billingCheckoutAttempts,
+  billingProviderCustomers,
+  users,
+} from "../../db/schema.js";
 import { HttpError } from "../../plugins/errors.js";
 import { productForChoice, type BillingConfig } from "./catalog.js";
 import type {
@@ -12,12 +16,12 @@ import type {
 } from "./billing.schema.js";
 import type {
   BillingProvider,
-  CheckoutContext,
   ProviderCheckout,
   ProviderReferences,
 } from "./provider.js";
 import { billingCountrySchema } from "./routing.js";
 import { subscriptionObligation } from "./entitlements.js";
+import { lockBillingCustomer } from "./sync.js";
 
 const id = z
   .union([
@@ -264,10 +268,7 @@ export function createFreemiusProvider(
     };
   }
   async function createCheckout(
-    input: Omit<CheckoutContext, "customerId"> & {
-      attemptId: string;
-      customerId?: string | null;
-    },
+    input: Parameters<BillingProvider["createCheckout"]>[0],
   ): Promise<ProviderCheckout> {
     let customerId = input.customerId;
     if (!customerId) {
@@ -276,6 +277,7 @@ export function createFreemiusProvider(
         .from(users)
         .where(eq(users.id, input.userId));
       if (!user?.email || !user.verifiedAt) mismatch();
+      const verifiedAt = user.verifiedAt.getTime();
       const customer = await call(
         "users.json",
         z.object({ id, email: z.email() }),
@@ -293,23 +295,53 @@ export function createFreemiusProvider(
         customer.email.toLowerCase() !== user.email.toLowerCase()
       )
         mismatch();
-      customerId = reference(customer.id);
-      const [binding] = await db
-        .insert(billingProviderCustomers)
-        .values({ userId: input.userId, provider: "freemius", customerId })
-        .onConflictDoUpdate({
-          target: [
-            billingProviderCustomers.userId,
-            billingProviderCustomers.provider,
-          ],
-          set: { customerId },
-          setWhere: or(
-            isNull(billingProviderCustomers.customerId),
-            eq(billingProviderCustomers.customerId, customerId),
-          ),
-        })
-        .returning();
-      if (binding?.customerId !== customerId) mismatch();
+      const createdCustomerId = reference(customer.id);
+      customerId = createdCustomerId;
+      await db.transaction(async (tx) => {
+        await lockBillingCustomer(tx, input.userId);
+        const [current] = await tx
+          .select()
+          .from(users)
+          .where(eq(users.id, input.userId))
+          .for("update");
+        const [attempt] = await tx
+          .select()
+          .from(billingCheckoutAttempts)
+          .where(eq(billingCheckoutAttempts.attemptId, input.attemptId));
+        // The binding write must belong to the live claim and the identity posted.
+        if (
+          !input.claimExpiresAt ||
+          attempt?.userId !== input.userId ||
+          attempt.provider !== "freemius" ||
+          attempt.status !== "creating" ||
+          attempt.createClaimExpiresAt?.getTime() !==
+            input.claimExpiresAt.getTime() ||
+          input.claimExpiresAt <= new Date() ||
+          current?.email !== user.email ||
+          current.emailVerifiedAt?.getTime() !== verifiedAt
+        )
+          mismatch();
+        const [binding] = await tx
+          .insert(billingProviderCustomers)
+          .values({
+            userId: input.userId,
+            provider: "freemius",
+            customerId: createdCustomerId,
+          })
+          .onConflictDoUpdate({
+            target: [
+              billingProviderCustomers.userId,
+              billingProviderCustomers.provider,
+            ],
+            set: { customerId: createdCustomerId },
+            setWhere: or(
+              isNull(billingProviderCustomers.customerId),
+              eq(billingProviderCustomers.customerId, createdCustomerId),
+            ),
+          })
+          .returning();
+        if (binding?.customerId !== createdCustomerId) mismatch();
+      });
     }
     return link(customerId, input.choice);
   }

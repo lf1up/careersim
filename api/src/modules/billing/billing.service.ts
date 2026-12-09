@@ -561,6 +561,9 @@ export function createBillingService({
         userId,
         choice,
         attemptId: action.attemptId,
+        ...(action.claimExpiresAt
+          ? { claimExpiresAt: action.claimExpiresAt }
+          : {}),
       });
     } catch {
       await db
