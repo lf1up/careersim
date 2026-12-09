@@ -19,7 +19,11 @@ import {
   type PlanCatalog,
   type PlanLimits,
 } from "./billing.schema.js";
-import { productForChoice, type BillingConfig } from "./catalog.js";
+import {
+  productForChoice,
+  providerPurchasesEnabled,
+  type BillingConfig,
+} from "./catalog.js";
 import {
   requireProvider,
   type BillingProviders,
@@ -100,10 +104,7 @@ export function createBillingService({
     if (choice.tier === "pro" && !config.PRO_CHANNEL_URL) {
       throw conflict("pro_unavailable", "Pro is not available for purchase.");
     }
-    if (
-      provider === "freemius" &&
-      !config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED
-    )
+    if (!providerPurchasesEnabled(config, provider))
       throw conflict(
         "billing_checkout_unavailable",
         "New purchases are currently unavailable. Contact support.",
@@ -244,6 +245,7 @@ export function createBillingService({
           attemptId: string;
           customerId: string | null;
           expiresAt: Date | null;
+          claimExpiresAt: Date | null;
         }
       | { kind: "reuse"; url: string }
       | { kind: "manage" }
@@ -317,6 +319,21 @@ export function createBillingService({
             "billing_checkout_pending",
             "An existing checkout requires confirmation from its billing provider. Contact support.",
           );
+        if (!providerPurchasesEnabled(config, attempt.provider))
+          throw conflict(
+            "billing_checkout_unavailable",
+            "New purchases are currently unavailable. Contact support.",
+          );
+        if (
+          attempt.provider === "freemius" &&
+          attempt.status === "creating" &&
+          attempt.createClaimExpiresAt &&
+          attempt.createClaimExpiresAt > now()
+        )
+          throw conflict(
+            "billing_checkout_pending",
+            "Checkout creation is in progress. Refresh before retrying.",
+          );
         const provider = requireProvider(providers, attempt.provider);
         let checkout: ProviderCheckout | null = null;
         if (!checkout) {
@@ -336,8 +353,10 @@ export function createBillingService({
               attempt.provider === "freemius" &&
               selectedProvider === "freemius" &&
               !binding?.customerId &&
-              (attempt.status === "ambiguous" ||
-                attempt.createdAt.getTime() + CUSTOMER_CREATE_RETRY_MS <=
+              ((!attempt.createClaimExpiresAt &&
+                attempt.status === "ambiguous") ||
+                (attempt.createClaimExpiresAt?.getTime() ??
+                  attempt.createdAt.getTime() + CUSTOMER_CREATE_RETRY_MS) <=
                   now().getTime())
             ) {
               if (
@@ -353,11 +372,24 @@ export function createBillingService({
                 );
               // Freemius create-user links an existing user. Retry the same
               // verified identity and intent rather than adopting an email lookup.
+              const claimExpiresAt = new Date(
+                now().getTime() + CUSTOMER_CREATE_RETRY_MS,
+              );
+              await tx
+                .update(billingCheckoutAttempts)
+                .set({
+                  status: "creating",
+                  createClaimExpiresAt: claimExpiresAt,
+                })
+                .where(
+                  eq(billingCheckoutAttempts.attemptId, attempt.attemptId),
+                );
               return {
                 kind: "create",
                 attemptId: attempt.attemptId,
                 customerId: null,
                 expiresAt,
+                claimExpiresAt,
               };
             }
             checkout = await provider.findCheckout(
@@ -388,6 +420,23 @@ export function createBillingService({
                 "A checkout is awaiting confirmation. Refresh or contact support before retrying.",
               ),
             };
+          if (
+            attempt.provider === "freemius" &&
+            expiresAt &&
+            expiresAt <= now()
+          ) {
+            await tx
+              .update(billingCheckoutAttempts)
+              .set({ status: "expired" })
+              .where(eq(billingCheckoutAttempts.attemptId, attempt.attemptId));
+            return {
+              kind: "conflict",
+              error: conflict(
+                "billing_checkout_pending",
+                "Checkout expired. Refresh billing before retrying.",
+              ),
+            };
+          }
           await tx
             .update(billingCheckoutAttempts)
             .set({
@@ -395,6 +444,7 @@ export function createBillingService({
               url: checkout.url,
               expiresAt: checkout.expiresAt ?? expiresAt,
               status: "pending",
+              createClaimExpiresAt: null,
             })
             .where(eq(billingCheckoutAttempts.attemptId, attempt.attemptId));
         }
@@ -476,6 +526,10 @@ export function createBillingService({
         createdAt,
         expiresAt: null,
       });
+      const claimExpiresAt =
+        selectedProvider === "freemius"
+          ? new Date(createdAt.getTime() + CUSTOMER_CREATE_RETRY_MS)
+          : null;
       await tx.insert(billingCheckoutAttempts).values({
         attemptId,
         provider: selectedProvider,
@@ -486,12 +540,14 @@ export function createBillingService({
         status: "creating",
         createdAt,
         expiresAt,
+        createClaimExpiresAt: claimExpiresAt,
       });
       return {
         kind: "create",
         attemptId,
         customerId: knownCustomer?.customerId ?? null,
         expiresAt,
+        claimExpiresAt,
       };
     });
     if (action.kind === "manage") return portal(userId);
@@ -509,11 +565,17 @@ export function createBillingService({
     } catch {
       await db
         .update(billingCheckoutAttempts)
-        .set({ status: "ambiguous" })
+        .set({ status: "ambiguous", createClaimExpiresAt: null })
         .where(
           and(
             eq(billingCheckoutAttempts.attemptId, action.attemptId),
             eq(billingCheckoutAttempts.status, "creating"),
+            action.claimExpiresAt
+              ? eq(
+                  billingCheckoutAttempts.createClaimExpiresAt,
+                  action.claimExpiresAt,
+                )
+              : undefined,
           ),
         );
       throw new HttpError(
@@ -534,11 +596,18 @@ export function createBillingService({
         checkoutId: checkout.id,
         url: checkout.url,
         expiresAt: checkout.expiresAt ?? action.expiresAt,
+        createClaimExpiresAt: null,
       })
       .where(
         and(
           eq(billingCheckoutAttempts.attemptId, action.attemptId),
           inArray(billingCheckoutAttempts.status, openStatuses),
+          action.claimExpiresAt
+            ? eq(
+                billingCheckoutAttempts.createClaimExpiresAt,
+                action.claimExpiresAt,
+              )
+            : undefined,
         ),
       )
       .returning();

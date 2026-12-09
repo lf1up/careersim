@@ -66,6 +66,10 @@ async function setup() {
     }
     if (url.pathname.endsWith("/tokens/checkout.json"))
       return Response.json({ token: "bound-user-token" }, { status: 201 });
+    if (url.pathname.endsWith("/portal/login.json"))
+      return Response.json({
+        link: "https://customers.freemius.com/login?token=fixture",
+      });
     if (url.pathname.endsWith("/subscriptions.json"))
       return Response.json({
         subscriptions: state.paid
@@ -122,6 +126,13 @@ async function setup() {
   };
 }
 const choice = { tier: "plus", interval: "month" } as const;
+function deferred() {
+  let resolve = () => {};
+  const promise = new Promise<void>((finish) => {
+    resolve = finish;
+  });
+  return { promise, resolve: () => resolve() };
+}
 it("completes a generated link attempt through verified payment and retains access after cancellation", async () => {
   const { db, billing, userId, state } = await setup();
   await billing.startCheckout({ userId, choice });
@@ -167,6 +178,19 @@ it("provides the contact fallback when purchases and the Freemius portal are dis
     ),
   ).toBe(false);
 });
+it("retains synchronization and verified portal access when the purchase gate is off", async () => {
+  const { billing, userId, state, config } = await setup();
+  await billing.startCheckout({ userId, choice });
+  state.paid = true;
+  await billing.refresh(userId);
+  config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED = false;
+  config.BILLING_ENABLED = false;
+  config.FREEMIUS_PORTAL_ENABLED = true;
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  await expect(billing.portal(userId)).resolves.toEqual({
+    url: "https://customers.freemius.com/login?token=fixture",
+  });
+});
 it("reuses one persisted intent across repeated clicks without creating a second customer", async () => {
   const { db, billing, userId, request } = await setup();
   await Promise.allSettled([
@@ -208,6 +232,191 @@ it("recovers a lost customer response on the same attempt and verified identity"
     String(url).endsWith("/users.json"),
   );
   expect(creates[0]?.[1]?.body).toBe(creates[1]?.[1]?.body);
+});
+it("claims an ambiguous customer retry before another request can post", async () => {
+  const { billing, userId, state, request } = await setup();
+  state.customerResponseLost = true;
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  const entered = deferred();
+  const duplicate = deferred();
+  const release = deferred();
+  let retries = 0;
+  request.mockImplementation(async (input, init) => {
+    if (String(input).endsWith("/users.json")) {
+      retries++;
+      if (retries === 1) entered.resolve();
+      else duplicate.resolve();
+      await release.promise;
+    }
+    return transport(input, init);
+  });
+  const first = billing.startCheckout({ userId, choice });
+  await entered.promise;
+  const second = billing.startCheckout({ userId, choice }).then(
+    () => "unexpected checkout",
+    (error: unknown) => error,
+  );
+  try {
+    expect(
+      await Promise.race([
+        second,
+        duplicate.promise.then(() => "duplicate POST"),
+      ]),
+    ).toMatchObject({ code: "billing_checkout_pending" });
+  } finally {
+    release.resolve();
+    await Promise.allSettled([first, second]);
+  }
+  expect(retries).toBe(1);
+  await expect(first).resolves.toHaveProperty("url");
+});
+it("recovers a crashed retry only after its latest claim expires", async () => {
+  const { db, billing, userId } = await setup();
+  const attemptId = randomUUID();
+  await db.insert(billingCheckoutAttempts).values({
+    attemptId,
+    userId,
+    provider: "freemius",
+    ...choice,
+    status: "creating",
+    createdAt: new Date("2026-11-15T11:59:00Z"),
+    createClaimExpiresAt: new Date("2026-11-15T12:00:30.500Z"),
+  });
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
+  await expect(
+    billing.startCheckout({ userId, choice }),
+  ).resolves.toHaveProperty("url");
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    {
+      attemptId,
+      status: "pending",
+      createClaimExpiresAt: null,
+      createdAt: new Date("2026-11-15T11:59:00Z"),
+    },
+  ]);
+});
+it("waits for a live create claim even if its customer binding is already stored", async () => {
+  const { db, billing, userId, request } = await setup();
+  await db
+    .insert(billingProviderCustomers)
+    .values({ userId, provider: "freemius", customerId: "sandbox:10" });
+  await db.insert(billingCheckoutAttempts).values({
+    attemptId: randomUUID(),
+    userId,
+    provider: "freemius",
+    ...choice,
+    status: "creating",
+    createdAt: new Date("2026-11-15T11:59:00Z"),
+    createClaimExpiresAt: new Date("2026-11-15T12:00:30.500Z"),
+  });
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  expect(
+    request.mock.calls.filter(([url]) =>
+      String(url).includes("/tokens/checkout.json"),
+    ),
+  ).toHaveLength(0);
+  vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
+  await expect(
+    billing.startCheckout({ userId, choice }),
+  ).resolves.toHaveProperty("url");
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    { status: "pending", createClaimExpiresAt: null },
+  ]);
+});
+it("does not return a stale worker's link after its retry claim is replaced", async () => {
+  const { db, billing, userId, state, request } = await setup();
+  state.customerResponseLost = true;
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  const entered = deferred();
+  const release = deferred();
+  let posts = 0;
+  request.mockImplementation(async (input, init) => {
+    if (String(input).endsWith("/users.json") && ++posts === 1) {
+      entered.resolve();
+      await release.promise;
+    }
+    return transport(input, init);
+  });
+  const first = billing.startCheckout({ userId, choice }).then(
+    (value) => value,
+    (error: unknown) => error,
+  );
+  await entered.promise;
+  try {
+    vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
+    await expect(
+      billing.startCheckout({ userId, choice }),
+    ).resolves.toHaveProperty("url");
+  } finally {
+    release.resolve();
+  }
+  expect(await first).toMatchObject({ code: "billing_checkout_pending" });
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    { status: "pending", createClaimExpiresAt: null },
+  ]);
+});
+it("does not release a newer claim when an older worker fails", async () => {
+  const { billing, userId, state, request } = await setup();
+  state.customerResponseLost = true;
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  const firstEntered = deferred();
+  const secondEntered = deferred();
+  const firstRelease = deferred();
+  const secondRelease = deferred();
+  let posts = 0;
+  request.mockImplementation(async (input, init) => {
+    if (String(input).endsWith("/users.json")) {
+      const post = ++posts;
+      if (post === 1) {
+        firstEntered.resolve();
+        await firstRelease.promise;
+        throw new Error("old response lost");
+      }
+      if (post === 2) {
+        secondEntered.resolve();
+        await secondRelease.promise;
+      }
+    }
+    return transport(input, init);
+  });
+  const first = billing.startCheckout({ userId, choice }).then(
+    (value) => value,
+    (error: unknown) => error,
+  );
+  await firstEntered.promise;
+  vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
+  const second = billing.startCheckout({ userId, choice });
+  await secondEntered.promise;
+  try {
+    firstRelease.resolve();
+    expect(await first).toMatchObject({ code: "billing_checkout_pending" });
+    await expect(
+      billing.startCheckout({ userId, choice }),
+    ).rejects.toMatchObject({ code: "billing_checkout_pending" });
+    expect(posts).toBe(2);
+  } finally {
+    firstRelease.resolve();
+    secondRelease.resolve();
+    await Promise.allSettled([first, second]);
+  }
+  await expect(second).resolves.toHaveProperty("url");
 });
 it("blocks a different choice while a generated link can still accept payment", async () => {
   const { billing, userId } = await setup();
@@ -345,6 +554,56 @@ it("does not return a generated link when creation finishes after the attempt de
   expect(await billing.getAccount(userId)).toMatchObject({
     pendingCheckout: false,
   });
+});
+it("does not recover a gated Freemius link after routing changes to Creem", async () => {
+  const { db, billing, userId, config, providers, request } = await setup();
+  await db
+    .insert(billingProviderCustomers)
+    .values({ userId, provider: "freemius", customerId: "sandbox:10" });
+  await db.insert(billingCheckoutAttempts).values({
+    attemptId: randomUUID(),
+    userId,
+    provider: "freemius",
+    ...choice,
+    status: "ambiguous",
+    createdAt: new Date(),
+  });
+  config.BILLING_DEFAULT_PROVIDER = "creem";
+  config.CREEM_ENABLED = true;
+  config.CREEM_PLUS_MONTHLY_PRODUCT_ID = "prod_plus_month";
+  config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED = false;
+  const creem = new FakeBillingProvider();
+  providers.creem = creem;
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_unavailable" },
+  );
+  expect(
+    request.mock.calls.filter(([url]) =>
+      String(url).includes("/tokens/checkout.json"),
+    ),
+  ).toHaveLength(0);
+  expect(creem.created).toHaveLength(0);
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "free" });
+});
+it("rejects a recovered link that finishes past its original deadline", async () => {
+  const { db, billing, userId, request } = await setup();
+  await billing.startCheckout({ userId, choice });
+  const [attempt] = await db.select().from(billingCheckoutAttempts);
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  request.mockImplementation(async (input, init) => {
+    const response = await transport(input, init);
+    if (String(input).includes("/tokens/checkout.json"))
+      vi.setSystemTime(new Date("2026-11-15T12:30:01Z"));
+    return response;
+  });
+  vi.setSystemTime(new Date("2026-11-15T12:29:59Z"));
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    { attemptId: attempt?.attemptId, url: attempt?.url, status: "expired" },
+  ]);
 });
 it("applies the existing 72-hour grace only to a failed paid renewal", async () => {
   const { billing, userId, state } = await setup();

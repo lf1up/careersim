@@ -1,5 +1,5 @@
 import { Freemius } from "@freemius/sdk";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "../../db/client.js";
 import { billingProviderCustomers, users } from "../../db/schema.js";
@@ -303,7 +303,10 @@ export function createFreemiusProvider(
             billingProviderCustomers.provider,
           ],
           set: { customerId },
-          setWhere: isNull(billingProviderCustomers.customerId),
+          setWhere: or(
+            isNull(billingProviderCustomers.customerId),
+            eq(billingProviderCustomers.customerId, customerId),
+          ),
         })
         .returning();
       if (binding?.customerId !== customerId) mismatch();

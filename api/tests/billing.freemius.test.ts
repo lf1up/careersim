@@ -122,6 +122,41 @@ describe("Freemius checkout", () => {
     ).resolves.toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
   });
+  it("accepts the same customer binding when a late create returns again", async () => {
+    const { db, userId } = await setup();
+    const provider = createFreemiusProvider(freemiusConfig(), db, transport());
+    const attemptId = randomUUID();
+    await provider.createCheckout({ userId, choice, attemptId });
+    await expect(
+      provider.createCheckout({ userId, choice, attemptId }),
+    ).resolves.toHaveProperty("url");
+    expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+      { userId, customerId: "sandbox:10" },
+    ]);
+  });
+  it("does not replace a binding when a create returns a different customer", async () => {
+    const { db, userId } = await setup();
+    const request = transport();
+    await createFreemiusProvider(freemiusConfig(), db, request).createCheckout({
+      userId,
+      choice,
+      attemptId: randomUUID(),
+    });
+    const other: typeof fetch = async (input, init) =>
+      String(input).endsWith("/users.json")
+        ? Response.json({ id: "11", email: "buyer@test.local" })
+        : request(input, init);
+    await expect(
+      createFreemiusProvider(freemiusConfig(), db, other).createCheckout({
+        userId,
+        choice,
+        attemptId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+    expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+      { customerId: "sandbox:10" },
+    ]);
+  });
   it("recovers a link from persisted identity without creating another remote customer", async () => {
     const { db, userId } = await setup();
     const request = transport();
