@@ -384,6 +384,8 @@ const EnvSchema = z
       }
       if (env.FREEMIUS_PLUS_PLAN_ID && env.FREEMIUS_PLUS_PLAN_ID === env.FREEMIUS_PRO_PLAN_ID)
         ctx.addIssue({ code: "custom", path: ["FREEMIUS_PRO_PLAN_ID"], message: "Paid tiers must use distinct plans" });
+      if (env.FREEMIUS_PLUS_PRICING_ID && env.FREEMIUS_PLUS_PRICING_ID === env.FREEMIUS_PRO_PRICING_ID)
+        ctx.addIssue({ code: "custom", path: ["FREEMIUS_PRO_PRICING_ID"], message: "Paid tiers must use distinct pricing IDs" });
       if (Boolean(env.FREEMIUS_PRO_PLAN_ID) !== Boolean(env.FREEMIUS_PRO_PRICING_ID))
         ctx.addIssue({ code: "custom", path: ["FREEMIUS_PRO_PRICING_ID"], message: "Pro requires both plan and pricing IDs" });
       if (env.BILLING_ENABLED) {

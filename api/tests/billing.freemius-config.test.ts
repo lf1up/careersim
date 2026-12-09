@@ -94,5 +94,44 @@ describe("Freemius configuration", () => {
     expect(() =>
       loadEnv({ ...base, ...freemiusSettings, FREEMIUS_PRO_PRICING_ID: "" }),
     ).toThrow();
+    expect(() =>
+      loadEnv({ ...base, ...freemiusSettings, FREEMIUS_PRO_PRICING_ID: "201" }),
+    ).toThrow();
   });
+  it("does not advertise gated Freemius plans", () => {
+    const config = loadEnv({
+      ...base,
+      ...freemiusSettings,
+      BILLING_ENABLED: "true",
+      FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED: "false",
+      PRO_CHANNEL_URL: "https://example.com/pro",
+    });
+    expect(
+      buildPlanCatalog(config).plans.map((plan) => plan.availability),
+    ).toEqual(["available", "coming_soon", "coming_soon"]);
+  });
+  it.each(["creem", "polar"] as const)(
+    "retains availability through a routable %s provider",
+    (provider) => {
+      const config = loadEnv({ ...base, ...freemiusSettings });
+      config.BILLING_ENABLED = true;
+      config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED = false;
+      config.PRO_CHANNEL_URL = "https://example.com/pro";
+      config.BILLING_COUNTRY_PROVIDERS = { GE: provider };
+      config.CREEM_ENABLED = provider === "creem";
+      config.POLAR_ENABLED = provider === "polar";
+      const prefix = provider === "creem" ? "CREEM" : "POLAR";
+      config[`${prefix}_PLUS_MONTHLY_PRODUCT_ID`] = "plus-month";
+      config[`${prefix}_PLUS_YEARLY_PRODUCT_ID`] = "plus-year";
+      config[`${prefix}_PRO_MONTHLY_PRODUCT_ID`] = "pro-month";
+      config[`${prefix}_PRO_YEARLY_PRODUCT_ID`] = "pro-year";
+      expect(
+        buildPlanCatalog(config).plans.map((plan) => plan.availability),
+      ).toEqual(["available", "available", "available"]);
+      config.BILLING_COUNTRY_PROVIDERS = {};
+      expect(
+        buildPlanCatalog(config).plans.map((plan) => plan.availability),
+      ).toEqual(["available", "coming_soon", "coming_soon"]);
+    },
+  );
 });

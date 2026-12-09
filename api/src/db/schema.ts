@@ -365,6 +365,9 @@ export const billingCheckoutAttempts = pgTable(
     checkoutId: text("checkout_id"),
     url: text("url"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createClaimExpiresAt: timestamp("create_claim_expires_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

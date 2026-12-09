@@ -1,0 +1,1 @@
+ALTER TABLE "billing_checkout_attempts" ADD COLUMN "create_claim_expires_at" timestamp with time zone;
