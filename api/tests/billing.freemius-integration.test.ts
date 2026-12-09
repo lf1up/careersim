@@ -12,6 +12,7 @@ import {
 } from "./helpers/freemius.js";
 import {
   billingCheckoutAttempts,
+  billingOrders,
   billingProviderCustomers,
   billingWebhookInbox,
   users,
@@ -767,3 +768,83 @@ it.each(["dispute", "deletion"])(
     });
   },
 );
+
+it("preserves a newer dispute win when an older event arrives and payment history is omitted", async () => {
+  const { db, billing, userId, state, request } = await setup();
+  await billing.startCheckout({ userId, choice });
+  vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+  state.paid = true;
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  let omitted = false;
+  request.mockImplementation(async (input, init) =>
+    String(input).includes("/payments.json")
+      ? Response.json({
+          payments: omitted
+            ? []
+            : [
+                { ...fsPayment, created: "2026-11-15 12:00:00" },
+                {
+                  ...fsPayment,
+                  id: "41",
+                  type: "won_dispute",
+                  bound_payment_id: "40",
+                  created: "2026-11-17 12:00:00",
+                },
+              ],
+        })
+      : transport(input, init),
+  );
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  omitted = true;
+  await db.insert(billingWebhookInbox).values({
+    provider: "freemius",
+    eventId: "sandbox:99",
+    userId,
+    orderId: "sandbox:40",
+    eventType: "payment.dispute.created",
+    dispute: "open",
+    occurredAt: new Date("2026-11-16T12:00:00Z"),
+  });
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  expect(await db.select().from(billingOrders)).toMatchObject([
+    { dispute: "won", disputeAt: new Date("2026-11-17T12:00:00Z") },
+  ]);
+});
+it("retains country verification for a link-only order after its attempt completes", async () => {
+  const { db, billing, userId, state, request } = await setup();
+  await billing.startCheckout({
+    userId,
+    choice: { ...choice, billingCountry: "US" },
+  });
+  state.paid = true;
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  let country = "CA";
+  request.mockImplementation(async (input, init) =>
+    String(input).includes("/subscriptions.json")
+      ? Response.json({
+          subscriptions: [{ ...fsSubscription, country_code: country }],
+        })
+      : transport(input, init),
+  );
+  for (const [verified, mismatch] of [
+    ["CA", true],
+    ["GB", true],
+    ["US", false],
+  ] as const) {
+    country = verified;
+    await billing.refresh(userId);
+    expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+      {
+        snapshot: {
+          billingCountry: verified,
+          billingCountryMismatch: mismatch,
+        },
+      },
+    ]);
+    expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+      { status: "completed" },
+    ]);
+  }
+});
