@@ -120,7 +120,7 @@ export function BillingPanel() {
   return <section id="billing" aria-label="Billing" className="scroll-mt-6"><RetroCard title="BILLING" titleAs="h2" subtitle="Your verified access, allowances, and payment settings.">
     <div className="space-y-5">
       {lostAuth ? <Link className="underline" href="/login?next=%2Fprofile%23billing">Sign in to view billing</Link> : !account && !error ? <p role="status">Loading billing…</p> : null}
-      {error && <RetroAlert tone="error" title="Billing unavailable">{error}</RetroAlert>}
+      {error && <RetroAlert tone="error" title="Billing unavailable">{error}{account && <> <Link href={account.contactUrl} className="underline">Contact billing support</Link></>}</RetroAlert>}
       {notice && <p role="status">{notice}</p>}
       {account && !lostAuth && <>
         {account.billingConflict && <RetroAlert tone="warning" title="Billing needs review">

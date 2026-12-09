@@ -45,7 +45,16 @@ function transport({
     if (url.pathname.endsWith("/subscriptions.json"))
       return Response.json({ subscriptions: [sub] });
     if (url.pathname.endsWith("/payments.json"))
-      return Response.json({ payments });
+      return Response.json({
+        payments:
+          url.searchParams.get("extended") === "true"
+            ? payments
+            : payments.map((payment) =>
+                typeof payment === "object" && payment !== null
+                  ? { ...payment, currency: undefined }
+                  : payment,
+              ),
+      });
     if (url.pathname.endsWith("/licenses/20.json"))
       return license === null
         ? new Response(null, { status: 404 })
@@ -166,10 +175,64 @@ describe("Freemius payment normalization", () => {
       revoked: false,
     });
   });
+  it.each(["first synchronization", "stored payment", "renewal"])(
+    "records the provider amount after a catalog price change for %s",
+    async (scenario) => {
+      const { db, userId } = await setup();
+      const snapshot = await createFreemiusProvider(
+        { ...freemiusConfig(), PLUS_MONTHLY_PRICE_CENTS: 1000 },
+        db,
+        transport({
+          payments: [
+            { ...fsPayment, is_renewal: scenario === "renewal" },
+            {
+              ...fsPayment,
+              id: "41",
+              type: "refund",
+              gross: 3,
+              bound_payment_id: "40",
+            },
+          ],
+        }),
+      ).fetchSnapshot(userId, {
+        ...refs,
+        orders:
+          scenario === "stored payment"
+            ? [{
+                orderId: "sandbox:40",
+                productId: "freemius:sandbox:100:200:201:month",
+                subscriptionId: "sandbox:30",
+                start: new Date("2026-11-01Z"),
+                end: new Date("2026-12-01Z"),
+              }]
+            : [],
+      });
+      expect(snapshot).toMatchObject({
+        kind: "subscription",
+        choice,
+        paidPeriod: { totalAmount: 900, refundedAmount: 300 },
+      });
+    },
+  );
+  it.each([0, -1, 9.001])(
+    "rejects an invalid original payment amount of %s",
+    async (gross) => {
+      const { db, userId } = await setup();
+      await expect(
+        createFreemiusProvider(
+          freemiusConfig(),
+          db,
+          transport({ payments: [{ ...fsPayment, gross }] }),
+        ).fetchSnapshot(userId, refs),
+      ).rejects.toMatchObject({ code: "billing_provider_error" });
+    },
+  );
   it.each([
     ["customer", { user_id: "999" }],
     ["product", { plugin_id: "999" }],
     ["currency", { currency: "eur" }],
+    ["plan", { plan_id: "999" }],
+    ["pricing", { pricing_id: "999" }],
   ])("rejects a payment with mismatched %s", async (_label, fields) => {
     const { db, userId } = await setup();
     await expect(
@@ -566,42 +629,49 @@ describe("Freemius payment normalization", () => {
     });
     expect(snapshot).toMatchObject({ paidPeriod: { dispute: "won" } });
   });
-  it("finds a verified payment beyond the first page of account history", async () => {
-    const { db, userId } = await setup();
-    const fallback = transport();
-    const request = vi.fn<typeof fetch>(async (input, init) => {
-      const url = new URL(String(input));
-      if (url.pathname.endsWith("/payments.json")) {
-        return Response.json({
-          payments:
-            url.searchParams.get("offset") === "0"
-              ? Array.from({ length: 100 }, (_, index) => ({
-                  ...fsPayment,
-                  id: String(1000 + index),
-                  type: "refund",
-                  subscription_id: "999",
-                  bound_payment_id: "999",
-                }))
-              : [fsPayment],
-        });
-      }
-      return fallback(input, init);
-    });
-    const snapshot = await createFreemiusProvider(
-      freemiusConfig(),
-      db,
-      request,
-    ).fetchSnapshot(userId, refs);
-    expect(snapshot).toMatchObject({
-      paidPeriod: { orderId: "sandbox:40", totalAmount: 900 },
-    });
-    expect(
-      request.mock.calls.some(
-        ([input]) =>
-          new URL(String(input)).searchParams.get("offset") === "100",
-      ),
-    ).toBe(true);
-  });
+  it.each(["payments", "subscriptions"])(
+    "finds paid access beyond full 50-record pages of %s",
+    async (collection) => {
+      const { db, userId } = await setup();
+      const fallback = transport();
+      const record = collection === "payments" ? fsPayment : fsSubscription;
+      const history = [
+        ...Array.from({ length: 100 }, (_, index) => ({
+          ...record,
+          id: String(1000 + index),
+          environment: 0,
+        })),
+        record,
+      ];
+      const request = vi.fn<typeof fetch>(async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith(`/${collection}.json`)) {
+          const count = Number(url.searchParams.get("count"));
+          const offset = Number(url.searchParams.get("offset"));
+          if (count < 1 || count > 50)
+            return new Response(null, { status: 400 });
+          return Response.json({
+            [collection]: history.slice(offset, offset + count),
+          });
+        }
+        return fallback(input, init);
+      });
+      const snapshot = await createFreemiusProvider(
+        freemiusConfig(),
+        db,
+        request,
+      ).fetchSnapshot(userId, refs);
+      expect(snapshot).toMatchObject({
+        paidPeriod: { orderId: "sandbox:40", totalAmount: 900 },
+      });
+      expect(
+        request.mock.calls
+          .map(([input]) => new URL(String(input)))
+          .filter((url) => url.pathname.endsWith(`/${collection}.json`))
+          .map((url) => Number(url.searchParams.get("offset"))),
+      ).toEqual([0, 50, 100]);
+    },
+  );
   it("does not mistake a failed provider read for an empty account", async () => {
     const { db, userId } = await setup();
     await expect(

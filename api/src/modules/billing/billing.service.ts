@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 
 import type { AppDatabase } from "../../db/client.js";
 import {
@@ -37,6 +37,23 @@ import {
 } from "./entitlements.js";
 
 const openStatuses = ["creating", "pending", "ambiguous"];
+const FREEMIUS_CHECKOUT_TTL_MS = 30 * 60 * 1000;
+const CUSTOMER_CREATE_RETRY_MS = 30_000;
+function checkoutDeadline(
+  attempt: Pick<
+    typeof billingCheckoutAttempts.$inferSelect,
+    "provider" | "createdAt" | "expiresAt"
+  >,
+): Date | null {
+  return attempt.provider === "freemius"
+    ? new Date(
+        Math.min(
+          attempt.createdAt.getTime() + FREEMIUS_CHECKOUT_TTL_MS,
+          attempt.expiresAt?.getTime() ?? Infinity,
+        ),
+      )
+    : attempt.expiresAt;
+}
 const emptyUsage: BillingUsage = {
   sessions: null,
   chatMessages: null,
@@ -83,6 +100,14 @@ export function createBillingService({
     if (choice.tier === "pro" && !config.PRO_CHANNEL_URL) {
       throw conflict("pro_unavailable", "Pro is not available for purchase.");
     }
+    if (
+      provider === "freemius" &&
+      !config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED
+    )
+      throw conflict(
+        "billing_checkout_unavailable",
+        "New purchases are currently unavailable. Contact support.",
+      );
     if (!productForChoice(config, choice, provider))
       throw conflict(
         "billing_product_unavailable",
@@ -107,9 +132,10 @@ export function createBillingService({
           inArray(billingCheckoutAttempts.status, openStatuses),
         ),
       );
-    const pendingCheckout = attempts.some(
-      (attempt) => !attempt.expiresAt || attempt.expiresAt > now(),
-    );
+    const pendingCheckout = attempts.some((attempt) => {
+      const deadline = checkoutDeadline(attempt);
+      return !deadline || deadline > now();
+    });
     return {
       ...entitlement,
       billingConflict: Boolean(row?.billingConflict),
@@ -177,6 +203,7 @@ export function createBillingService({
         503,
         "Billing management is temporarily unavailable.",
         "billing_unavailable",
+        { contactUrl: config.BILLING_CONTACT_URL },
       );
     }
   }
@@ -212,7 +239,12 @@ export function createBillingService({
       provider: selectedProvider,
     });
     type Action =
-      | { kind: "create"; attemptId: string; customerId: string | null }
+      | {
+          kind: "create";
+          attemptId: string;
+          customerId: string | null;
+          expiresAt: Date | null;
+        }
       | { kind: "reuse"; url: string }
       | { kind: "manage" }
       | { kind: "conflict"; error: HttpError };
@@ -247,15 +279,32 @@ export function createBillingService({
         .where(
           and(
             eq(billingCheckoutAttempts.userId, userId),
-            inArray(billingCheckoutAttempts.status, openStatuses),
+            or(
+              inArray(billingCheckoutAttempts.status, openStatuses),
+              // Delivered Freemius links can remain payable after local expiry.
+              and(
+                eq(billingCheckoutAttempts.provider, "freemius"),
+                isNull(billingCheckoutAttempts.checkoutId),
+                isNotNull(billingCheckoutAttempts.url),
+              ),
+            ),
           ),
         )
         .orderBy(desc(billingCheckoutAttempts.createdAt));
       for (const attempt of attempts) {
+        if (attempt.provider === "freemius") {
+          if (attempt.url && selectedProvider !== "freemius")
+            throw conflict(
+              "billing_checkout_conflict",
+              "An earlier checkout must be resolved before changing billing providers. Contact support.",
+            );
+          if (!openStatuses.includes(attempt.status)) continue;
+        }
+        const expiresAt = checkoutDeadline(attempt);
         if (
-          attempt.checkoutId &&
-          attempt.expiresAt &&
-          attempt.expiresAt <= now()
+          (attempt.checkoutId || attempt.provider === "freemius") &&
+          expiresAt &&
+          expiresAt <= now()
         ) {
           await tx
             .update(billingCheckoutAttempts)
@@ -283,6 +332,34 @@ export function createBillingService({
                   eq(billingProviderCustomers.provider, attempt.provider),
                 ),
               );
+            if (
+              attempt.provider === "freemius" &&
+              selectedProvider === "freemius" &&
+              !binding?.customerId &&
+              (attempt.status === "ambiguous" ||
+                attempt.createdAt.getTime() + CUSTOMER_CREATE_RETRY_MS <=
+                  now().getTime())
+            ) {
+              if (
+                attempt.tier !== choice.tier ||
+                attempt.interval !== choice.interval ||
+                (billingCountry &&
+                  attempt.billingCountry &&
+                  billingCountry !== attempt.billingCountry)
+              )
+                throw conflict(
+                  "billing_checkout_conflict",
+                  "Retry the existing checkout before choosing another plan or billing country.",
+                );
+              // Freemius create-user links an existing user. Retry the same
+              // verified identity and intent rather than adopting an email lookup.
+              return {
+                kind: "create",
+                attemptId: attempt.attemptId,
+                customerId: null,
+                expiresAt,
+              };
+            }
             checkout = await provider.findCheckout(
               attempt.attemptId,
               attempt.checkoutId,
@@ -316,7 +393,7 @@ export function createBillingService({
             .set({
               checkoutId: checkout.id,
               url: checkout.url,
-              expiresAt: checkout.expiresAt,
+              expiresAt: checkout.expiresAt ?? expiresAt,
               status: "pending",
             })
             .where(eq(billingCheckoutAttempts.attemptId, attempt.attemptId));
@@ -393,6 +470,12 @@ export function createBillingService({
         );
       requireProvider(providers, selectedProvider);
       const attemptId = randomUUID();
+      const createdAt = now();
+      const expiresAt = checkoutDeadline({
+        provider: selectedProvider,
+        createdAt,
+        expiresAt: null,
+      });
       await tx.insert(billingCheckoutAttempts).values({
         attemptId,
         provider: selectedProvider,
@@ -401,12 +484,14 @@ export function createBillingService({
         tier: choice.tier,
         interval: choice.interval,
         status: "creating",
-        createdAt: now(),
+        createdAt,
+        expiresAt,
       });
       return {
         kind: "create",
         attemptId,
         customerId: knownCustomer?.customerId ?? null,
+        expiresAt,
       };
     });
     if (action.kind === "manage") return portal(userId);
@@ -437,19 +522,30 @@ export function createBillingService({
         "billing_checkout_pending",
       );
     }
-    await db
+    if (action.expiresAt && action.expiresAt <= now())
+      throw conflict(
+        "billing_checkout_pending",
+        "Checkout expired. Refresh billing before retrying.",
+      );
+    const [saved] = await db
       .update(billingCheckoutAttempts)
       .set({
         status: "pending",
         checkoutId: checkout.id,
         url: checkout.url,
-        expiresAt: checkout.expiresAt,
+        expiresAt: checkout.expiresAt ?? action.expiresAt,
       })
       .where(
         and(
           eq(billingCheckoutAttempts.attemptId, action.attemptId),
           inArray(billingCheckoutAttempts.status, openStatuses),
         ),
+      )
+      .returning();
+    if (!saved)
+      throw conflict(
+        "billing_checkout_pending",
+        "Checkout state changed. Refresh billing before retrying.",
       );
     return { url: checkout.url };
   }

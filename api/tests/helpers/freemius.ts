@@ -1,6 +1,7 @@
 import { loadEnv } from "../../src/config/env.js";
 
 export const freemiusSettings = {
+  FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED: "true",
   FREEMIUS_API_KEY: "fixture-api-key",
   FREEMIUS_SECRET_KEY: "fixture-secret-key-32-characters-long",
   FREEMIUS_PUBLIC_KEY: "fixture-public-key",
