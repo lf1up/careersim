@@ -23,3 +23,8 @@ overrides:
   vite@>=8.0.0 <=8.1.5: '>=8.1.6 <9.0.0'
   zod@4.1.11: '>=4.6.6 <5.0.0'
   yaml@>=2.0.0 <2.8.3: '>=2.8.3 <3.0.0'
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f via @vercel/functions > execa.
+  cross-spawn@>=7.0.0 <7.1.2: '>=7.1.2 <8.0.0'
+  # node-tar high advisories via @vercel/nft > @mapbox/node-pre-gyp. 7.x has no complete fix.
+  # nft only loads node-pre-gyp's versioning helpers, which do not call tar.
+  tar@>=7.0.0 <8.1.4: '>=8.1.4 <9.0.0'
