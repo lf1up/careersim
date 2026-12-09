@@ -9,7 +9,11 @@ import {
   fsPayment,
   fsSubscription,
 } from "./helpers/freemius.js";
-import { billingProviderCustomers, users } from "../src/db/schema.js";
+import {
+  billingCheckoutAttempts,
+  billingProviderCustomers,
+  users,
+} from "../src/db/schema.js";
 import { createFreemiusProvider } from "../src/modules/billing/freemius.js";
 import type { ProviderReferences } from "../src/modules/billing/provider.js";
 
@@ -81,18 +85,29 @@ async function setup() {
     email: "buyer@test.local",
     emailVerifiedAt: new Date(),
   });
-  return { ...handle, userId };
+  const attemptId = randomUUID();
+  const claimExpiresAt = new Date(Date.now() + 30_000);
+  await handle.db.insert(billingCheckoutAttempts).values({
+    attemptId,
+    userId,
+    provider: "freemius",
+    ...choice,
+    status: "creating",
+    createClaimExpiresAt: claimExpiresAt,
+  });
+  return { ...handle, userId, attemptId, claimExpiresAt };
 }
 
 describe("Freemius checkout", () => {
   it("persists a customer binding before returning a generated, customer-token-bound link", async () => {
-    const { db, userId } = await setup();
+    const { db, userId, attemptId, claimExpiresAt } = await setup();
     const request = transport();
     const provider = createFreemiusProvider(freemiusConfig(), db, request);
     const result = await provider.createCheckout({
       userId,
       choice,
-      attemptId: randomUUID(),
+      attemptId,
+      claimExpiresAt,
     });
     expect(result).toMatchObject({ kind: "link", id: null, expiresAt: null });
     const url = new URL(result.url);
@@ -105,13 +120,13 @@ describe("Freemius checkout", () => {
     ).toBe("sandbox:10");
   });
   it("never claims an existing remote customer by email after an ambiguous creation", async () => {
-    const { db, userId } = await setup();
+    const { db, userId, attemptId, claimExpiresAt } = await setup();
     const request = vi.fn<typeof fetch>(async () => {
       throw new Error("response lost");
     });
     const provider = createFreemiusProvider(freemiusConfig(), db, request);
     await expect(
-      provider.createCheckout({ userId, choice, attemptId: randomUUID() }),
+      provider.createCheckout({ userId, choice, attemptId, claimExpiresAt }),
     ).rejects.toMatchObject({ code: "billing_provider_error" });
     await expect(
       provider.findCheckout(randomUUID(), null, {
@@ -123,24 +138,29 @@ describe("Freemius checkout", () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
   it("accepts the same customer binding when a late create returns again", async () => {
-    const { db, userId } = await setup();
+    const { db, userId, attemptId, claimExpiresAt } = await setup();
     const provider = createFreemiusProvider(freemiusConfig(), db, transport());
-    const attemptId = randomUUID();
-    await provider.createCheckout({ userId, choice, attemptId });
+    await provider.createCheckout({
+      userId,
+      choice,
+      attemptId,
+      claimExpiresAt,
+    });
     await expect(
-      provider.createCheckout({ userId, choice, attemptId }),
+      provider.createCheckout({ userId, choice, attemptId, claimExpiresAt }),
     ).resolves.toHaveProperty("url");
     expect(await db.select().from(billingProviderCustomers)).toMatchObject([
       { userId, customerId: "sandbox:10" },
     ]);
   });
   it("does not replace a binding when a create returns a different customer", async () => {
-    const { db, userId } = await setup();
+    const { db, userId, attemptId, claimExpiresAt } = await setup();
     const request = transport();
     await createFreemiusProvider(freemiusConfig(), db, request).createCheckout({
       userId,
       choice,
-      attemptId: randomUUID(),
+      attemptId,
+      claimExpiresAt,
     });
     const other: typeof fetch = async (input, init) =>
       String(input).endsWith("/users.json")
@@ -150,7 +170,8 @@ describe("Freemius checkout", () => {
       createFreemiusProvider(freemiusConfig(), db, other).createCheckout({
         userId,
         choice,
-        attemptId: randomUUID(),
+        attemptId,
+        claimExpiresAt,
       }),
     ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
     expect(await db.select().from(billingProviderCustomers)).toMatchObject([
@@ -172,14 +193,15 @@ describe("Freemius checkout", () => {
     ).toHaveLength(0);
   });
   it("rejects checkout for an unverified local email", async () => {
-    const { db, userId } = await setup();
+    const { db, userId, attemptId, claimExpiresAt } = await setup();
     await db.update(users).set({ emailVerifiedAt: null });
     const request = transport();
     await expect(
       createFreemiusProvider(freemiusConfig(), db, request).createCheckout({
         userId,
         choice,
-        attemptId: randomUUID(),
+        attemptId,
+        claimExpiresAt,
       }),
     ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
     expect(request).not.toHaveBeenCalled();
@@ -233,13 +255,15 @@ describe("Freemius payment normalization", () => {
         ...refs,
         orders:
           scenario === "stored payment"
-            ? [{
-                orderId: "sandbox:40",
-                productId: "freemius:sandbox:100:200:201:month",
-                subscriptionId: "sandbox:30",
-                start: new Date("2026-11-01Z"),
-                end: new Date("2026-12-01Z"),
-              }]
+            ? [
+                {
+                  orderId: "sandbox:40",
+                  productId: "freemius:sandbox:100:200:201:month",
+                  subscriptionId: "sandbox:30",
+                  start: new Date("2026-11-01Z"),
+                  end: new Date("2026-12-01Z"),
+                },
+              ]
             : [],
       });
       expect(snapshot).toMatchObject({
@@ -719,10 +743,18 @@ describe("Freemius payment normalization", () => {
   });
   it("maps the documented portal link response to the shared URL contract", async () => {
     const { db, userId } = await setup();
-    await db.insert(billingProviderCustomers).values({ userId, provider: "freemius", customerId: "sandbox:10" });
+    await db
+      .insert(billingProviderCustomers)
+      .values({ userId, provider: "freemius", customerId: "sandbox:10" });
     const request = transport();
-    const result = await createFreemiusProvider({ ...freemiusConfig(), FREEMIUS_PORTAL_ENABLED: true }, db, request).createPortal(userId);
-    expect(result).toEqual({ url: "https://customers.freemius.com/login?token=private" });
+    const result = await createFreemiusProvider(
+      { ...freemiusConfig(), FREEMIUS_PORTAL_ENABLED: true },
+      db,
+      request,
+    ).createPortal(userId);
+    expect(result).toEqual({
+      url: "https://customers.freemius.com/login?token=private",
+    });
     expect(request.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ id: "10" }));
   });
   it("keeps the unrestricted portal closed until its restrictions are verified", async () => {
@@ -733,6 +765,87 @@ describe("Freemius payment normalization", () => {
         userId,
       ),
     ).rejects.toMatchObject({ code: "billing_management_unavailable" });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("rejects a missing license instead of erasing paid state", async () => {
+    const { db, userId } = await setup();
+    await expect(
+      createFreemiusProvider(
+        freemiusConfig(),
+        db,
+        transport({ license: null }),
+      ).fetchSnapshot(userId, refs),
+    ).rejects.toMatchObject({ code: "billing_provider_error" });
+  });
+  it("rejects refund evidence belonging to another subscription", async () => {
+    const { db, userId } = await setup();
+    await expect(
+      createFreemiusProvider(
+        freemiusConfig(),
+        db,
+        transport({
+          payments: [
+            fsPayment,
+            {
+              ...fsPayment,
+              id: "41",
+              type: "refund",
+              bound_payment_id: "40",
+              subscription_id: "999",
+            },
+          ],
+        }),
+      ).fetchSnapshot(userId, refs),
+    ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+  });
+  it("does not open a portal without a persisted customer identity", async () => {
+    const { db, userId } = await setup();
+    const request = transport();
+    await expect(
+      createFreemiusProvider(
+        { ...freemiusConfig(), FREEMIUS_PORTAL_ENABLED: true },
+        db,
+        request,
+      ).createPortal(userId),
+    ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("rejects a provider portal response pointing outside Freemius", async () => {
+    const { db, userId } = await setup();
+    await db
+      .insert(billingProviderCustomers)
+      .values({ userId, provider: "freemius", customerId: "sandbox:10" });
+    await expect(
+      createFreemiusProvider(
+        { ...freemiusConfig(), FREEMIUS_PORTAL_ENABLED: true },
+        db,
+        async () => Response.json({ link: "https://example.com/steal-token" }),
+      ).createPortal(userId),
+    ).rejects.toMatchObject({ code: "billing_provider_error" });
+  });
+  it("keeps unverified plan changes closed without contacting the provider", async () => {
+    const { db } = await setup();
+    const request = transport();
+    await expect(
+      createFreemiusProvider(freemiusConfig(), db, request).scheduleChange({
+        subscriptionId: "sandbox:30",
+        choice,
+      }),
+    ).rejects.toMatchObject({ code: "billing_change_unavailable" });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("revokes only a subscription in the configured environment", async () => {
+    const { db } = await setup();
+    const request = transport();
+    const provider = createFreemiusProvider(freemiusConfig(), db, request);
+    await provider.revokeSubscription("sandbox:30");
+    expect(request.mock.calls).toMatchObject([
+      [expect.stringContaining("/subscriptions/30.json"), { method: "DELETE" }],
+    ]);
+    request.mockClear();
+    await expect(
+      provider.revokeSubscription("production:30"),
+    ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
     expect(request).not.toHaveBeenCalled();
   });
 });

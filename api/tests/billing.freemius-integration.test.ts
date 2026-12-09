@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, expect, it, vi } from "vitest";
@@ -28,6 +29,17 @@ afterEach(async () => {
   vi.useRealTimers();
   for (const handle of handles.splice(0)) await handle.close();
 });
+async function waitForCheckpoint(
+  checkpoint: Promise<void>,
+  checkout: Promise<unknown>,
+): Promise<void> {
+  await Promise.race([
+    checkpoint,
+    checkout.then(() => {
+      throw new Error("Checkout settled before reaching checkpoint");
+    }),
+  ]);
+}
 async function setup() {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T12:00:00.500Z"));
@@ -255,12 +267,14 @@ it("claims an ambiguous customer retry before another request can post", async (
     return transport(input, init);
   });
   const first = billing.startCheckout({ userId, choice });
-  await entered.promise;
-  const second = billing.startCheckout({ userId, choice }).then(
-    () => "unexpected checkout",
-    (error: unknown) => error,
-  );
+  const workers: Promise<unknown>[] = [first];
   try {
+    await waitForCheckpoint(entered.promise, first);
+    const second = billing.startCheckout({ userId, choice }).then(
+      () => "unexpected checkout",
+      (error: unknown) => error,
+    );
+    workers.push(second);
     expect(
       await Promise.race([
         second,
@@ -269,7 +283,7 @@ it("claims an ambiguous customer retry before another request can post", async (
     ).toMatchObject({ code: "billing_checkout_pending" });
   } finally {
     release.resolve();
-    await Promise.allSettled([first, second]);
+    await Promise.allSettled(workers);
   }
   expect(retries).toBe(1);
   await expect(first).resolves.toHaveProperty("url");
@@ -354,14 +368,15 @@ it("does not return a stale worker's link after its retry claim is replaced", as
     (value) => value,
     (error: unknown) => error,
   );
-  await entered.promise;
   try {
+    await waitForCheckpoint(entered.promise, first);
     vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
     await expect(
       billing.startCheckout({ userId, choice }),
     ).resolves.toHaveProperty("url");
   } finally {
     release.resolve();
+    await Promise.allSettled([first]);
   }
   expect(await first).toMatchObject({ code: "billing_checkout_pending" });
   expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
@@ -400,24 +415,95 @@ it("does not release a newer claim when an older worker fails", async () => {
     (value) => value,
     (error: unknown) => error,
   );
-  await firstEntered.promise;
-  vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
-  const second = billing.startCheckout({ userId, choice });
-  await secondEntered.promise;
+  const workers: Promise<unknown>[] = [first];
   try {
+    await waitForCheckpoint(firstEntered.promise, first);
+    vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
+    const second = billing.startCheckout({ userId, choice });
+    workers.push(second);
+    await waitForCheckpoint(secondEntered.promise, second);
     firstRelease.resolve();
     expect(await first).toMatchObject({ code: "billing_checkout_pending" });
     await expect(
       billing.startCheckout({ userId, choice }),
     ).rejects.toMatchObject({ code: "billing_checkout_pending" });
     expect(posts).toBe(2);
+    secondRelease.resolve();
+    await expect(second).resolves.toHaveProperty("url");
   } finally {
     firstRelease.resolve();
     secondRelease.resolve();
-    await Promise.allSettled([first, second]);
+    await Promise.allSettled(workers);
   }
-  await expect(second).resolves.toHaveProperty("url");
 });
+it.each([
+  { reclaimed: false, changeIdentity: true },
+  { reclaimed: true, changeIdentity: true },
+  { reclaimed: true, changeIdentity: false },
+])(
+  "rejects a stale customer binding (reclaimed: $reclaimed, identity changed: $changeIdentity)",
+  async ({ reclaimed, changeIdentity }) => {
+    const { db, billing, userId, request } = await setup();
+    const transport = request.getMockImplementation();
+    if (!transport) throw new Error("Missing transport");
+    const entered = deferred();
+    const release = deferred();
+    const retryEntered = deferred();
+    const retryRelease = deferred();
+    let posts = 0;
+    request.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/users.json")) {
+        if (++posts === 1) {
+          entered.resolve();
+          await release.promise;
+          return Response.json({ id: "10", email: "integration@test.local" });
+        }
+        retryEntered.resolve();
+        await retryRelease.promise;
+        return Response.json({
+          id: "11",
+          email: changeIdentity
+            ? "changed@test.local"
+            : "integration@test.local",
+        });
+      }
+      return transport(input, init);
+    });
+    const first = billing
+      .startCheckout({ userId, choice })
+      .catch((error: unknown) => error);
+    const workers: Promise<unknown>[] = [first];
+    try {
+      await waitForCheckpoint(entered.promise, first);
+      if (changeIdentity)
+        await db
+          .update(users)
+          .set({ email: "changed@test.local", emailVerifiedAt: new Date() })
+          .where(eq(users.id, userId));
+      if (reclaimed) {
+        vi.setSystemTime(new Date("2026-11-15T12:00:31Z"));
+        const retry = billing.startCheckout({ userId, choice });
+        workers.push(retry);
+        await waitForCheckpoint(retryEntered.promise, retry);
+      }
+      release.resolve();
+      expect(await first).toMatchObject({ code: "billing_checkout_pending" });
+      expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+        { customerId: null },
+      ]);
+      retryRelease.resolve();
+      if (!reclaimed) workers.push(billing.startCheckout({ userId, choice }));
+      await expect(workers[1]).resolves.toHaveProperty("url");
+      expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+        { customerId: "sandbox:11" },
+      ]);
+    } finally {
+      release.resolve();
+      retryRelease.resolve();
+      await Promise.allSettled(workers);
+    }
+  },
+);
 it("blocks a different choice while a generated link can still accept payment", async () => {
   const { billing, userId } = await setup();
   await billing.startCheckout({ userId, choice });
