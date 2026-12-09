@@ -54,6 +54,12 @@ This checkpoint may refine implementation details. A change to account security,
 
 ## Persistence and ownership
 
+### Checkout recovery decision, 2026-12-09
+
+The documented create-user operation links an existing Freemius user, so a lost response can retry the same verified identity on the same local attempt. No email-based ownership lookup is added. Unpaid Freemius attempts now have a 30-minute local deadline anchored to their original creation time. This permits another choice at the same provider after an authoritative subscription read, while retaining the customer binding. Fresh creation gets a 30-second retry window; ambiguous responses recover immediately.
+
+Local expiry cannot revoke an already-open link. The implementation therefore requires `FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED=true` for new checkout, after operators enable and test the provider's documented single-subscription restriction. Old delivered Freemius links continue to block cross-provider replacement. Creem and Polar retain their existing closure rules. Alternatives were an indefinite support block, which leaves the reported retry failures unresolved, and unconditional expiry, which permits overlapping payable links without verified provider protection. Live concurrency verification remains a release requirement.
+
 Add `freemius` to the PostgreSQL provider enum through an additive migration. Keep provider-scoped uniqueness and foreign keys, existing rows, and the account-wide billing lock.
 
 Persist the Freemius customer, subscription, and license references required for direct reconciliation. Associate licenses with subscription records, preserving historical associations when a license survives a subscription replacement. Keep a unique provider-scoped ownership binding so a license cannot grant access to two local accounts.

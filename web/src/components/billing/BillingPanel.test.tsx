@@ -47,11 +47,12 @@ it.each([
   expect(screen.queryByText('Subscription active')).toBeNull();
 });
 it('shows portal errors and a sign-in route after lost authentication', async () => {
-  account.mockResolvedValue(plus);
+  account.mockResolvedValue({ ...plus, contactUrl: '/billing-help' });
   portal.mockRejectedValue(new Error('Payment management is unavailable.'));
   render(<BillingPanel />);
   fireEvent.click(await screen.findByRole('button', { name: 'Manage payments and cancellation' }));
   await screen.findByText('Payment management is unavailable.');
+  expect(screen.getByRole('link', { name: 'Contact billing support' })).toHaveAttribute('href', '/billing-help');
   refresh.mockRejectedValue(new ApiError(401, 'Sign in required'));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh billing' }));
   expect(await screen.findByRole('link', { name: 'Sign in to view billing' })).toHaveAttribute('href', '/login?next=%2Fprofile%23billing');

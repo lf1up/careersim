@@ -20,6 +20,8 @@ import { createBillingService } from "../src/modules/billing/billing.service.js"
 import { createBillingSync } from "../src/modules/billing/sync.js";
 import { buildPlanCatalog } from "../src/modules/billing/catalog.js";
 import { createEntitlementService } from "../src/modules/billing/entitlements.js";
+import type { BillingProviders } from "../src/modules/billing/provider.js";
+import { FakeBillingProvider } from "./helpers/fake-billing-provider.js";
 
 const handles: ReturnType<typeof createPgliteClient>[] = [];
 afterEach(async () => {
@@ -42,6 +44,7 @@ async function setup() {
     paid: false,
     canceled: false,
     customerResponseLost: false,
+    customerCreated: false,
     shortened: false,
     deleted: false,
     outage: false,
@@ -51,7 +54,11 @@ async function setup() {
     const url = new URL(String(input));
     if (state.outage) return new Response(null, { status: 503 });
     if (url.pathname.endsWith("/users.json") && init?.method === "POST") {
-      if (state.customerResponseLost) throw new Error("response lost");
+      state.customerCreated = true;
+      if (state.customerResponseLost) {
+        state.customerResponseLost = false;
+        throw new Error("response lost");
+      }
       return Response.json(
         { id: "10", email: "integration@test.local" },
         { status: 201 },
@@ -92,9 +99,8 @@ async function setup() {
   });
   const config = freemiusConfig();
   const catalog = buildPlanCatalog(config);
-  const providers = {
-    freemius: createFreemiusProvider(config, handle.db, request),
-  };
+  const freemius = createFreemiusProvider(config, handle.db, request);
+  const providers: BillingProviders = { freemius };
   const billing = createBillingService({
     productName: "CareerSIM",
     db: handle.db,
@@ -104,7 +110,16 @@ async function setup() {
     ...createBillingSync({ db: handle.db, providers, config }),
     ...createEntitlementService({ db: handle.db, catalog }),
   });
-  return { ...handle, billing, userId, state, request };
+  return {
+    ...handle,
+    billing,
+    userId,
+    state,
+    request,
+    config,
+    providers,
+    freemius,
+  };
 }
 const choice = { tier: "plus", interval: "month" } as const;
 it("completes a generated link attempt through verified payment and retains access after cancellation", async () => {
@@ -135,6 +150,23 @@ it("completes a generated link attempt through verified payment and retains acce
     reason: "expired",
   });
 });
+it("provides the contact fallback when purchases and the Freemius portal are disabled", async () => {
+  const { billing, userId, state, request, config } = await setup();
+  await billing.startCheckout({ userId, choice });
+  state.paid = true;
+  await billing.refresh(userId);
+  config.BILLING_ENABLED = false;
+  config.BILLING_CONTACT_URL = "/billing-help";
+  await expect(billing.portal(userId)).rejects.toMatchObject({
+    code: "billing_unavailable",
+    extra: { contactUrl: "/billing-help" },
+  });
+  expect(
+    request.mock.calls.some(([url]) =>
+      String(url).includes("/portal/login.json"),
+    ),
+  ).toBe(false);
+});
 it("reuses one persisted intent across repeated clicks without creating a second customer", async () => {
   const { db, billing, userId, request } = await setup();
   await Promise.allSettled([
@@ -149,20 +181,33 @@ it("reuses one persisted intent across repeated clicks without creating a second
     request.mock.calls.filter(([url]) => String(url).endsWith("/users.json")),
   ).toHaveLength(1);
 });
-it("does not unlock unknown customer creation after time elapses", async () => {
+it("recovers a lost customer response on the same attempt and verified identity", async () => {
   const { db, billing, userId, state, request } = await setup();
   state.customerResponseLost = true;
   await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
     { code: "billing_checkout_pending" },
   );
-  vi.setSystemTime(new Date("2027-11-15Z"));
-  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
-    { code: "billing_checkout_pending" },
-  );
-  expect(await db.select().from(billingCheckoutAttempts)).toHaveLength(1);
+  const [original] = await db.select().from(billingCheckoutAttempts);
+  if (!original) throw new Error("Missing initial checkout attempt");
+  expect(state.customerCreated).toBe(true);
+  await expect(
+    billing.startCheckout({ userId, choice }),
+  ).resolves.toHaveProperty("url");
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    { attemptId: original.attemptId, status: "pending" },
+  ]);
+  expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+    { userId, customerId: "sandbox:10" },
+  ]);
   expect(
-    request.mock.calls.filter(([url]) => String(url).endsWith("/users.json")),
-  ).toHaveLength(1);
+    request.mock.calls
+      .filter(([url]) => String(url).endsWith("/users.json"))
+      .map(([, init]) => init?.body),
+  ).toEqual([expect.any(String), expect.any(String)]);
+  const creates = request.mock.calls.filter(([url]) =>
+    String(url).endsWith("/users.json"),
+  );
+  expect(creates[0]?.[1]?.body).toBe(creates[1]?.[1]?.body);
 });
 it("blocks a different choice while a generated link can still accept payment", async () => {
   const { billing, userId } = await setup();
@@ -173,6 +218,133 @@ it("blocks a different choice while a generated link can still accept payment", 
       choice: { tier: "plus", interval: "year" },
     }),
   ).rejects.toMatchObject({ code: "billing_checkout_conflict" });
+});
+it("preserves the selected billing country while recovering a lost customer response", async () => {
+  const { billing, userId, state, request } = await setup();
+  state.customerResponseLost = true;
+  await expect(
+    billing.startCheckout({
+      userId,
+      choice: { ...choice, billingCountry: "GE" },
+    }),
+  ).rejects.toMatchObject({ code: "billing_checkout_pending" });
+  await expect(
+    billing.startCheckout({
+      userId,
+      choice: { ...choice, billingCountry: "US" },
+    }),
+  ).rejects.toMatchObject({ code: "billing_checkout_conflict" });
+  expect(
+    request.mock.calls.filter(([url]) => String(url).endsWith("/users.json")),
+  ).toHaveLength(1);
+});
+it("expires link attempts from their original start even after same-choice reuse", async () => {
+  const { db, billing, userId, request } = await setup();
+  await billing.startCheckout({ userId, choice });
+  vi.setSystemTime(new Date("2026-11-15T12:29:59Z"));
+  await billing.startCheckout({ userId, choice });
+  await expect(
+    billing.startCheckout({
+      userId,
+      choice: { tier: "plus", interval: "year" },
+    }),
+  ).rejects.toMatchObject({ code: "billing_checkout_conflict" });
+  vi.setSystemTime(new Date("2026-11-15T12:30:00.500Z"));
+  expect(await billing.getAccount(userId)).toMatchObject({
+    pendingCheckout: false,
+  });
+  await expect(
+    billing.startCheckout({
+      userId,
+      choice: { tier: "plus", interval: "year" },
+    }),
+  ).resolves.toHaveProperty("url");
+  const attempts = await db.select().from(billingCheckoutAttempts);
+  expect(attempts).toHaveLength(2);
+  expect(attempts.find((a) => a.status === "expired")?.interval).toBe("month");
+  expect(attempts.find((a) => a.status === "pending")?.interval).toBe("year");
+  expect(
+    request.mock.calls.filter(([url]) => String(url).endsWith("/users.json")),
+  ).toHaveLength(1);
+});
+it("recovers a crashed create with no checkout ID, URL, customer binding or expiry", async () => {
+  const { db, billing, userId } = await setup();
+  const attemptId = randomUUID();
+  await db.insert(billingCheckoutAttempts).values({
+    attemptId,
+    provider: "freemius",
+    userId,
+    ...choice,
+    status: "creating",
+    createdAt: new Date("2026-11-15T11:59:00Z"),
+  });
+  await expect(
+    billing.startCheckout({ userId, choice }),
+  ).resolves.toHaveProperty("url");
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    { attemptId, status: "pending" },
+  ]);
+});
+it("checks paid obligations before replacing an expired link", async () => {
+  const { db, billing, userId, state } = await setup();
+  await billing.startCheckout({ userId, choice });
+  state.paid = true;
+  vi.setSystemTime(new Date("2026-11-15T13:00:00Z"));
+  await expect(
+    billing.startCheckout({
+      userId,
+      choice: { tier: "plus", interval: "year" },
+    }),
+  ).rejects.toMatchObject({ code: "billing_unavailable" });
+  expect(await db.select().from(billingCheckoutAttempts)).toHaveLength(1);
+  expect(await billing.getAccount(userId)).toMatchObject({ tier: "plus" });
+});
+it("does not replace an expired Freemius link with another provider", async () => {
+  const { db, billing, userId, config, providers } = await setup();
+  await billing.startCheckout({ userId, choice });
+  vi.setSystemTime(new Date("2026-11-15T13:00:00Z"));
+  await billing.startCheckout({
+    userId,
+    choice: { tier: "plus", interval: "year" },
+  });
+  vi.setSystemTime(new Date("2026-11-15T14:00:00Z"));
+  config.BILLING_DEFAULT_PROVIDER = "creem";
+  config.CREEM_ENABLED = true;
+  config.CREEM_PLUS_MONTHLY_PRODUCT_ID = "prod_plus_month";
+  const creem = new FakeBillingProvider();
+  providers.creem = creem;
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_conflict" },
+  );
+  expect(creem.created).toHaveLength(0);
+  expect(await db.select().from(billingCheckoutAttempts)).toHaveLength(2);
+});
+it("keeps checkout closed until provider duplicate-subscription prevention is verified", async () => {
+  const { db, billing, userId, request, config } = await setup();
+  Object.assign(config, { FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED: false });
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_unavailable" },
+  );
+  expect(await db.select().from(billingCheckoutAttempts)).toHaveLength(0);
+  expect(request).not.toHaveBeenCalled();
+});
+it("does not return a generated link when creation finishes after the attempt deadline", async () => {
+  const { db, billing, userId, freemius } = await setup();
+  const create = freemius.createCheckout.bind(freemius);
+  vi.spyOn(freemius, "createCheckout").mockImplementation(async (input) => {
+    const checkout = await create(input);
+    vi.setSystemTime(new Date("2026-11-15T13:00:00Z"));
+    return checkout;
+  });
+  await expect(billing.startCheckout({ userId, choice })).rejects.toMatchObject(
+    { code: "billing_checkout_pending" },
+  );
+  expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+    { url: null },
+  ]);
+  expect(await billing.getAccount(userId)).toMatchObject({
+    pendingCheckout: false,
+  });
 });
 it("applies the existing 72-hour grace only to a failed paid renewal", async () => {
   const { billing, userId, state } = await setup();
@@ -229,22 +401,20 @@ it.each(["dispute", "deletion"])(
     await billing.startCheckout({ userId, choice });
     state.paid = true;
     expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
-    await db
-      .insert(billingWebhookInbox)
-      .values({
-        provider: "freemius",
-        eventId: "sandbox:98",
-        eventType:
-          kind === "dispute" ? "payment.dispute.created" : "license.deleted",
-        userId,
-        customerId: "sandbox:10",
-        licenseId: "sandbox:20",
-        licenseDeleted: kind === "deletion" ? 1 : 0,
-        orderId: kind === "dispute" ? "sandbox:40" : null,
-        dispute: kind === "dispute" ? "open" : null,
-        occurredAt: new Date(),
-        nextSyncAt: new Date(),
-      });
+    await db.insert(billingWebhookInbox).values({
+      provider: "freemius",
+      eventId: "sandbox:98",
+      eventType:
+        kind === "dispute" ? "payment.dispute.created" : "license.deleted",
+      userId,
+      customerId: "sandbox:10",
+      licenseId: "sandbox:20",
+      licenseDeleted: kind === "deletion" ? 1 : 0,
+      orderId: kind === "dispute" ? "sandbox:40" : null,
+      dispute: kind === "dispute" ? "open" : null,
+      occurredAt: new Date(),
+      nextSyncAt: new Date(),
+    });
     state.outage = true;
     expect(await billing.refresh(userId)).toMatchObject({
       tier: "free",

@@ -203,6 +203,7 @@ const EnvSchema = z
     BILLING_DEFAULT_PROVIDER: billingProviderIdSchema.default("freemius"),
     BILLING_COUNTRY_PROVIDERS: countryRoutesSchema,
     FREEMIUS_ENABLED: bool.default(true),
+    FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED: bool,
     FREEMIUS_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
     FREEMIUS_API_KEY: z.string().default(""),
     FREEMIUS_SECRET_KEY: z.string().default(""),

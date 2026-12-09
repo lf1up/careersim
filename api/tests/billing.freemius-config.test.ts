@@ -22,6 +22,7 @@ describe("Freemius configuration", () => {
     expect(config.BILLING_ENABLED).toBe(false);
     expect(config.CREEM_ENABLED).toBe(false);
     expect(config.POLAR_ENABLED).toBe(false);
+    expect(config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED).toBe(false);
   });
   it("accepts two plans with shared monthly and annual pricing IDs", () => {
     const config = loadEnv({

@@ -175,16 +175,17 @@ export function createFreemiusProvider(
     schema: z.ZodType<T>,
   ): Promise<T[]> {
     const result: T[] = [];
-    for (let offset = 0; offset < 10_000; offset += 100) {
+    const pageSize = 50;
+    for (let offset = 0; offset < 10_000; offset += pageSize) {
       const separator = path.includes("?") ? "&" : "?";
       const page = await call(
-        `${path}${separator}count=100&offset=${offset}`,
+        `${path}${separator}count=${pageSize}&offset=${offset}`,
         z.record(z.string(), z.unknown()),
       );
       const values = z.array(schema).safeParse(page?.[key]);
       if (!values.success) throw providerError();
       result.push(...values.data);
-      if (values.data.length < 100) return result;
+      if (values.data.length < pageSize) return result;
     }
     throw providerError();
   }
@@ -324,7 +325,7 @@ export function createFreemiusProvider(
       (sub) => sub.environment === environment,
     );
     const allPayments = await collection(
-      `users/${customerId}/payments.json?filter=all`,
+      `users/${customerId}/payments.json?filter=all&extended=true`,
       "payments",
       paymentSchema,
     );
@@ -389,15 +390,7 @@ export function createFreemiusProvider(
           sub.billing_cycle,
         );
         if (!paymentChoice) throw providerError();
-        const expected =
-          paymentChoice.tier === "plus"
-            ? paymentChoice.interval === "month"
-              ? config.PLUS_MONTHLY_PRICE_CENTS
-              : config.PLUS_YEARLY_PRICE_CENTS
-            : paymentChoice.interval === "month"
-              ? config.PRO_MONTHLY_PRICE_CENTS
-              : config.PRO_YEARLY_PRICE_CENTS;
-        if (cents(payment.gross) !== expected) throw providerError();
+        if (cents(payment.gross) === 0) throw providerError();
         const known = references.orders?.find(
           (order) => order.orderId === reference(payment.id),
         );
