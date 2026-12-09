@@ -220,6 +220,44 @@ describe("authoritative billing synchronization", () => {
     expect(provider.revoked).toEqual([]);
     expect((await service.resolveEntitlements(userId)).tier).toBe("free");
   });
+  it.each(["won", "open", "lost"] as const)(
+    "retains dated %s decisions through omissions and accepts newer evidence",
+    async (initial) => {
+      const service = services();
+      const decisionAt = new Date("2026-11-07T00:00:00Z");
+      const verified = paidOrder({ dispute: initial, disputeAt: decisionAt });
+      provider.snapshots.set(
+        userId,
+        paidSnapshot({ orders: [verified], paidPeriod: verified }),
+      );
+      await service.syncCustomer({ userId, reason: "verified win" });
+      for (const [dispute, disputeAt, expected, expectedAt] of [
+        ["none", undefined, initial, decisionAt],
+        [
+          initial === "won" ? "open" : "won",
+          new Date("2026-11-06Z"),
+          initial,
+          decisionAt,
+        ],
+        [
+          initial === "lost" ? "won" : "lost",
+          new Date("2026-11-08Z"),
+          initial === "lost" ? "won" : "lost",
+          new Date("2026-11-08Z"),
+        ],
+      ] as const) {
+        const order = paidOrder({ dispute, disputeAt });
+        provider.snapshots.set(
+          userId,
+          paidSnapshot({ orders: [order], paidPeriod: order }),
+        );
+        await service.syncCustomer({ userId, reason: "dispute evidence" });
+        expect(await handle.db.select().from(billingOrders)).toMatchObject([
+          { dispute: expected, disputeAt: expectedAt },
+        ]);
+      }
+    },
+  );
   it("retains stored paid periods and dispute evidence when the provider omits their orders", async () => {
     const service = services();
     const order = paidOrder({ refundedAmount: 100 });
@@ -443,6 +481,89 @@ describe("authoritative billing synchronization", () => {
       .where(eq(billingWebhookInbox.eventId, "unbound"));
     expect(deferred?.syncFailures).toBe(1);
     expect(deferred?.nextSyncAt.getTime()).toBeGreaterThan(Date.now());
+  });
+  it("recovers an early event from its sole stored license owner", async () => {
+    const clock = new Date();
+    await handle.db.insert(billingSubscriptions).values({
+      userId,
+      provider: "polar",
+      subscriptionId: "subscription",
+      licenseId: "license",
+      productId: "plus-month",
+      status: "active",
+    });
+    await handle.db.insert(billingWebhookInbox).values({
+      provider: "polar",
+      eventId: "early-license",
+      eventType: "subscription.updated",
+      licenseId: "license",
+      nextSyncAt: clock,
+    });
+    provider.snapshots.set(userId, paidSnapshot({ licenseId: "license" }));
+    const service = services();
+    const reconciler = createBillingReconciler({
+      enabledProviders: ["polar"],
+      db: handle.db,
+      syncCustomer: service.syncCustomer,
+      now: () => clock,
+    });
+    expect(await reconciler.reconcileBilling({ limit: 1 })).toEqual({
+      processed: 1,
+      failed: 0,
+    });
+    expect(await handle.db.select().from(billingWebhookInbox)).toMatchObject([
+      { userId, processedAt: expect.any(Date) },
+    ]);
+    expect((await service.resolveEntitlements(userId)).tier).toBe("plus");
+  });
+  it("does not bind a license event that has conflicting stored owners", async () => {
+    const clock = new Date();
+    const otherId = randomUUID();
+    await handle.db
+      .insert(users)
+      .values({ id: otherId, email: "other@license.test" });
+    await handle.db.insert(billingSubscriptions).values([
+      {
+        userId,
+        provider: "polar",
+        subscriptionId: "one",
+        licenseId: "shared",
+        productId: "plus-month",
+        status: "active",
+      },
+      {
+        userId: otherId,
+        provider: "polar",
+        subscriptionId: "two",
+        licenseId: "shared",
+        productId: "plus-month",
+        status: "active",
+      },
+    ]);
+    await handle.db
+      .insert(billingWebhookInbox)
+      .values({
+        provider: "polar",
+        eventId: "conflicting-license",
+        eventType: "subscription.updated",
+        licenseId: "shared",
+        nextSyncAt: clock,
+      });
+    const syncCustomer = vi.fn(async () => {});
+    const reconciler = createBillingReconciler({
+      enabledProviders: ["polar"],
+      db: handle.db,
+      syncCustomer,
+      now: () => clock,
+    });
+    expect(await reconciler.reconcileBilling({ limit: 1 })).toEqual({
+      processed: 0,
+      failed: 1,
+    });
+    const [event] = await handle.db.select().from(billingWebhookInbox);
+    expect(event?.userId).toBeNull();
+    expect(event?.nextSyncAt.getTime()).toBeGreaterThan(clock.getTime());
+    expect(syncCustomer).not.toHaveBeenCalled();
   });
   it("binds a previously unknown webhook customer and processes its payment", async () => {
     const clock = new Date();

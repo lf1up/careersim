@@ -1,3 +1,4 @@
+import { buildTestApp } from "./helpers/build-test-app.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
@@ -19,7 +20,10 @@ import {
 } from "../src/db/schema.js";
 import { createFreemiusProvider } from "../src/modules/billing/freemius.js";
 import { createBillingService } from "../src/modules/billing/billing.service.js";
-import { createBillingSync } from "../src/modules/billing/sync.js";
+import {
+  createBillingSync,
+  type BillingTransaction,
+} from "../src/modules/billing/sync.js";
 import { buildPlanCatalog } from "../src/modules/billing/catalog.js";
 import { createEntitlementService } from "../src/modules/billing/entitlements.js";
 import type { BillingProviders } from "../src/modules/billing/provider.js";
@@ -773,48 +777,54 @@ it.each(["dispute", "deletion"])(
   },
 );
 
-it("preserves a newer dispute win when an older event arrives and payment history is omitted", async () => {
-  const { db, billing, userId, state, request } = await setup();
-  await billing.startCheckout({ userId, choice });
-  vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
-  state.paid = true;
-  const transport = request.getMockImplementation();
-  if (!transport) throw new Error("Missing transport");
-  let omitted = false;
-  request.mockImplementation(async (input, init) =>
-    String(input).includes("/payments.json")
-      ? Response.json({
-          payments: omitted
-            ? []
-            : [
-                { ...fsPayment, created: "2026-11-15 12:00:00" },
-                {
-                  ...fsPayment,
-                  id: "41",
-                  type: "won_dispute",
-                  bound_payment_id: "40",
-                  created: "2026-11-17 12:00:00",
-                },
-              ],
-        })
-      : transport(input, init),
-  );
-  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
-  omitted = true;
-  await db.insert(billingWebhookInbox).values({
-    provider: "freemius",
-    eventId: "sandbox:99",
-    userId,
-    orderId: "sandbox:40",
-    eventType: "payment.dispute.created",
-    dispute: "open",
-    occurredAt: new Date("2026-11-16T12:00:00Z"),
-  });
-  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
-  expect(await db.select().from(billingOrders)).toMatchObject([
-    { dispute: "won", disputeAt: new Date("2026-11-17T12:00:00Z") },
-  ]);
-});
+it.each([true, false])(
+  "preserves a newer dispute win when older evidence arrives (payment omitted: %s)",
+  async (omitHistory) => {
+    const { db, billing, userId, state, request } = await setup();
+    await billing.startCheckout({ userId, choice });
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+    state.paid = true;
+    const transport = request.getMockImplementation();
+    if (!transport) throw new Error("Missing transport");
+    let omitted = false;
+    request.mockImplementation(async (input, init) =>
+      String(input).includes("/payments.json")
+        ? Response.json({
+            payments:
+              omitted && omitHistory
+                ? []
+                : [
+                    { ...fsPayment, created: "2026-11-15 12:00:00" },
+                    {
+                      ...fsPayment,
+                      id: "41",
+                      type: omitted ? "disputed" : "won_dispute",
+                      bound_payment_id: "40",
+                      created: omitted
+                        ? "2026-11-16 12:00:00"
+                        : "2026-11-17 12:00:00",
+                    },
+                  ],
+          })
+        : transport(input, init),
+    );
+    expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+    omitted = true;
+    await db.insert(billingWebhookInbox).values({
+      provider: "freemius",
+      eventId: "sandbox:99",
+      userId,
+      orderId: "sandbox:40",
+      eventType: "payment.dispute.created",
+      dispute: "open",
+      occurredAt: new Date("2026-11-16T12:00:00Z"),
+    });
+    expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+    expect(await db.select().from(billingOrders)).toMatchObject([
+      { dispute: "won", disputeAt: new Date("2026-11-17T12:00:00Z") },
+    ]);
+  },
+);
 it("retains country verification for a link-only order after its attempt completes", async () => {
   const { db, billing, userId, state, request } = await setup();
   await billing.startCheckout({
@@ -850,5 +860,103 @@ it("retains country verification for a link-only order after its attempt complet
     expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
       { status: "completed" },
     ]);
+  }
+});
+
+it("boots the installed Freemius adapter from complete billing configuration", async () => {
+  const h = await buildTestApp({ billing: { config: freemiusConfig() } });
+  try {
+    const response = await h.app.inject({
+      method: "GET",
+      url: "/v1/billing/catalog",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().plans).toContainEqual(
+      expect.objectContaining({ tier: "plus", availability: "available" }),
+    );
+  } finally {
+    await h.close();
+  }
+});
+
+it("does not credit a later attempt when an older delivered link could explain payment", async () => {
+  const { db, billing, userId, state, request } = await setup();
+  await billing.startCheckout({
+    userId,
+    choice: { ...choice, billingCountry: "US" },
+  });
+  vi.setSystemTime(new Date("2026-11-15T12:31:00Z"));
+  await billing.startCheckout({
+    userId,
+    choice: { ...choice, billingCountry: "CA" },
+  });
+  vi.setSystemTime(new Date("2026-11-15T12:31:02Z"));
+  state.paid = true;
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  request.mockImplementation(async (input, init) =>
+    String(input).includes("/payments.json")
+      ? Response.json({
+          payments: [{ ...fsPayment, created: "2026-11-15 12:31:01" }],
+        })
+      : String(input).includes("/subscriptions.json")
+        ? Response.json({
+            subscriptions: [{ ...fsSubscription, country_code: "US" }],
+          })
+        : transport(input, init),
+  );
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  const attempts = await db.select().from(billingCheckoutAttempts);
+  expect(attempts.map((attempt) => attempt.status).sort()).toEqual([
+    "expired",
+    "pending",
+  ]);
+  const [customer] = await db.select().from(billingProviderCustomers);
+  expect(customer?.snapshot).toMatchObject({ billingCountry: "US" });
+  if (customer?.snapshot?.kind !== "subscription")
+    throw new Error("Expected paid snapshot");
+  expect(customer.snapshot.orders[0]?.attemptId).toBeUndefined();
+});
+it("does not overwrite a create URL when recovery loses a save race", async () => {
+  const { db, billing, userId, request } = await setup();
+  await billing.startCheckout({ userId, choice });
+  const [attempt] = await db.select().from(billingCheckoutAttempts);
+  if (!attempt) throw new Error("Missing attempt");
+  await db.update(billingCheckoutAttempts).set({
+    status: "creating",
+    url: null,
+    createClaimExpiresAt: new Date("2026-11-15T11:59:59Z"),
+  });
+  let active: BillingTransaction | undefined;
+  const transaction = db.transaction.bind(db);
+  vi.spyOn(db, "transaction").mockImplementation((fn, options) =>
+    transaction(async (tx) => {
+      active = tx;
+      return fn(tx);
+    }, options),
+  );
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  const winner = "https://checkout.freemius.com/winning-create";
+  request.mockImplementation(async (input, init) => {
+    if (String(input).includes("/tokens/checkout.json")) {
+      if (!active) throw new Error("Recovery must hold a transaction");
+      // Model a committed create between recovery's read and conditional save.
+      await active
+        .update(billingCheckoutAttempts)
+        .set({ status: "pending", url: winner, createClaimExpiresAt: null })
+        .where(eq(billingCheckoutAttempts.attemptId, attempt.attemptId));
+    }
+    return transport(input, init);
+  });
+  try {
+    await expect(
+      billing.startCheckout({ userId, choice }),
+    ).rejects.toMatchObject({ code: "billing_checkout_pending" });
+    expect(await db.select().from(billingCheckoutAttempts)).toMatchObject([
+      { url: winner, status: "pending" },
+    ]);
+  } finally {
+    vi.restoreAllMocks();
   }
 });

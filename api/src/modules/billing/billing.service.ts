@@ -437,7 +437,7 @@ export function createBillingService({
               ),
             };
           }
-          await tx
+          const [recovered] = await tx
             .update(billingCheckoutAttempts)
             .set({
               checkoutId: checkout.id,
@@ -446,7 +446,27 @@ export function createBillingService({
               status: "pending",
               createClaimExpiresAt: null,
             })
-            .where(eq(billingCheckoutAttempts.attemptId, attempt.attemptId));
+            .where(
+              and(
+                eq(billingCheckoutAttempts.attemptId, attempt.attemptId),
+                eq(billingCheckoutAttempts.status, attempt.status),
+                attempt.createClaimExpiresAt
+                  ? eq(
+                      billingCheckoutAttempts.createClaimExpiresAt,
+                      attempt.createClaimExpiresAt,
+                    )
+                  : isNull(billingCheckoutAttempts.createClaimExpiresAt),
+              ),
+            )
+            .returning();
+          if (!recovered)
+            return {
+              kind: "conflict",
+              error: conflict(
+                "billing_checkout_pending",
+                "Checkout state changed. Refresh billing before retrying.",
+              ),
+            };
         }
         if (
           checkout.state === "closed" ||
