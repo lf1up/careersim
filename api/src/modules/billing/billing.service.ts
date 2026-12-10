@@ -247,7 +247,7 @@ export function createBillingService({
           expiresAt: Date | null;
           claimExpiresAt: Date | null;
         }
-      | { kind: "reuse"; url: string }
+      | { kind: "reuse"; url: string; expiresAt: Date | null }
       | { kind: "manage" }
       | { kind: "conflict"; error: HttpError };
     const action: Action = await db.transaction(async (tx) => {
@@ -501,7 +501,14 @@ export function createBillingService({
               "billing_checkout_conflict",
               "Your existing checkout must be completed or closed before choosing another plan. Contact support if needed.",
             );
-          return { kind: "reuse", url: checkout.url };
+          return {
+            kind: "reuse",
+            url: checkout.url,
+            expiresAt: checkoutDeadline({
+              ...attempt,
+              expiresAt: checkout.expiresAt ?? expiresAt,
+            }),
+          };
         }
         // Reapply even the same choice: a prior provider update may have succeeded
         // before its response or our transaction was lost.
@@ -527,7 +534,14 @@ export function createBillingService({
             expiresAt: checkout.expiresAt,
           })
           .where(eq(billingCheckoutAttempts.attemptId, attempt.attemptId));
-        return { kind: "reuse", url: checkout.url };
+        return {
+          kind: "reuse",
+          url: checkout.url,
+          expiresAt: checkoutDeadline({
+            ...attempt,
+            expiresAt: checkout.expiresAt ?? expiresAt,
+          }),
+        };
       }
       const [knownCustomer] = await tx
         .select()
@@ -571,7 +585,14 @@ export function createBillingService({
       };
     });
     if (action.kind === "manage") return portal(userId);
-    if (action.kind === "reuse") return { url: action.url };
+    if (action.kind === "reuse") {
+      if (action.expiresAt && action.expiresAt <= now())
+        throw conflict(
+          "billing_checkout_pending",
+          "Checkout expired. Refresh billing before retrying.",
+        );
+      return { url: action.url };
+    }
     if (action.kind === "conflict") throw action.error;
     let checkout: ProviderCheckout;
     try {
@@ -612,32 +633,41 @@ export function createBillingService({
         "billing_checkout_pending",
         "Checkout expired. Refresh billing before retrying.",
       );
-    const [saved] = await db
-      .update(billingCheckoutAttempts)
-      .set({
-        status: "pending",
-        checkoutId: checkout.id,
-        url: checkout.url,
-        expiresAt: checkout.expiresAt ?? action.expiresAt,
-        createClaimExpiresAt: null,
-      })
-      .where(
-        and(
-          eq(billingCheckoutAttempts.attemptId, action.attemptId),
-          inArray(billingCheckoutAttempts.status, openStatuses),
-          action.claimExpiresAt
-            ? eq(
-                billingCheckoutAttempts.createClaimExpiresAt,
-                action.claimExpiresAt,
-              )
-            : undefined,
-        ),
-      )
-      .returning();
+    const [saved] = await db.transaction(async (tx) => {
+      await lockBillingCustomer(tx, userId);
+      return tx
+        .update(billingCheckoutAttempts)
+        .set({
+          status: "pending",
+          checkoutId: checkout.id,
+          url: checkout.url,
+          expiresAt: checkout.expiresAt ?? action.expiresAt,
+          createClaimExpiresAt: null,
+        })
+        .where(
+          and(
+            eq(billingCheckoutAttempts.attemptId, action.attemptId),
+            inArray(billingCheckoutAttempts.status, openStatuses),
+            action.claimExpiresAt
+              ? eq(
+                  billingCheckoutAttempts.createClaimExpiresAt,
+                  action.claimExpiresAt,
+                )
+              : undefined,
+          ),
+        )
+        .returning();
+    });
     if (!saved)
       throw conflict(
         "billing_checkout_pending",
         "Checkout state changed. Refresh billing before retrying.",
+      );
+    const savedDeadline = checkoutDeadline(saved);
+    if (savedDeadline && savedDeadline <= now())
+      throw conflict(
+        "billing_checkout_pending",
+        "Checkout expired. Refresh billing before retrying.",
       );
     return { url: checkout.url };
   }

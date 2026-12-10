@@ -21,7 +21,8 @@ import type {
 } from "./provider.js";
 import { billingCountrySchema } from "./routing.js";
 import { subscriptionObligation } from "./entitlements.js";
-import { lockBillingCustomer } from "./sync.js";
+import { lockBillingCustomer, type BillingTransaction } from "./sync.js";
+import { compareDisputeEvidence } from "./dispute-evidence.js";
 
 const id = z
   .union([
@@ -267,6 +268,26 @@ export function createFreemiusProvider(
       state: "open",
     };
   }
+  async function requireCreateClaim(
+    tx: BillingTransaction,
+    input: Parameters<BillingProvider["createCheckout"]>[0],
+  ): Promise<void> {
+    await lockBillingCustomer(tx, input.userId);
+    const [attempt] = await tx
+      .select()
+      .from(billingCheckoutAttempts)
+      .where(eq(billingCheckoutAttempts.attemptId, input.attemptId));
+    if (
+      !input.claimExpiresAt ||
+      attempt?.userId !== input.userId ||
+      attempt.provider !== "freemius" ||
+      attempt.status !== "creating" ||
+      attempt.createClaimExpiresAt?.getTime() !==
+        input.claimExpiresAt.getTime() ||
+      input.claimExpiresAt <= new Date()
+    )
+      mismatch();
+  }
   async function createCheckout(
     input: Parameters<BillingProvider["createCheckout"]>[0],
   ): Promise<ProviderCheckout> {
@@ -277,6 +298,7 @@ export function createFreemiusProvider(
         .from(users)
         .where(eq(users.id, input.userId));
       if (!user?.email || !user.verifiedAt) mismatch();
+      await db.transaction((tx) => requireCreateClaim(tx, input));
       if (!input.claimExpiresAt || input.claimExpiresAt <= new Date())
         mismatch();
       const verifiedAt = user.verifiedAt.getTime();
@@ -300,25 +322,13 @@ export function createFreemiusProvider(
       const createdCustomerId = reference(customer.id);
       customerId = createdCustomerId;
       await db.transaction(async (tx) => {
-        await lockBillingCustomer(tx, input.userId);
+        await requireCreateClaim(tx, input);
         const [current] = await tx
           .select()
           .from(users)
           .where(eq(users.id, input.userId))
           .for("update");
-        const [attempt] = await tx
-          .select()
-          .from(billingCheckoutAttempts)
-          .where(eq(billingCheckoutAttempts.attemptId, input.attemptId));
-        // The binding write must belong to the live claim and the identity posted.
         if (
-          !input.claimExpiresAt ||
-          attempt?.userId !== input.userId ||
-          attempt.provider !== "freemius" ||
-          attempt.status !== "creating" ||
-          attempt.createClaimExpiresAt?.getTime() !==
-            input.claimExpiresAt.getTime() ||
-          input.claimExpiresAt <= new Date() ||
           current?.email !== user.email ||
           current.emailVerifiedAt?.getTime() !== verifiedAt
         )
@@ -506,7 +516,7 @@ export function createFreemiusProvider(
           .sort(
             (a, b) =>
               b.created.getTime() - a.created.getTime() ||
-              Number(b.id) - Number(a.id),
+              Number(BigInt(b.id) - BigInt(a.id)),
           );
         const state = disputeEvents[0]?.type;
         let dispute: PaidOrder["dispute"] =
@@ -518,19 +528,30 @@ export function createFreemiusProvider(
                 ? "open"
                 : "none";
         let disputeAt = disputeEvents[0]?.created;
+        let disputePaymentId = disputeEvents[0]?.id;
         const pending = references.disputes
           ?.filter((p) => p.orderId === reference(payment.id))
-          .sort(
-            (a, b) =>
-              (b.occurredAt?.getTime() ?? Infinity) -
-              (a.occurredAt?.getTime() ?? Infinity),
+          .sort((a, b) =>
+            compareDisputeEvidence(
+              { disputeAt: b.occurredAt, disputePaymentId: b.paymentId },
+              { disputeAt: a.occurredAt, disputePaymentId: a.paymentId },
+            ),
           )[0];
         if (
           pending &&
-          (!disputeAt || !pending.occurredAt || pending.occurredAt >= disputeAt)
+          (!disputeAt ||
+            !pending.occurredAt ||
+            compareDisputeEvidence(
+              {
+                disputeAt: pending.occurredAt,
+                disputePaymentId: pending.paymentId,
+              },
+              { disputeAt, disputePaymentId },
+            ) > 0)
         ) {
           dispute = pending.dispute;
           disputeAt = pending.occurredAt ?? disputeAt;
+          disputePaymentId = pending.paymentId;
         }
         const candidates = references.checkouts.filter(
           (a) =>
@@ -557,6 +578,7 @@ export function createFreemiusProvider(
           ),
           dispute,
           ...(disputeAt ? { disputeAt } : {}),
+          ...(disputePaymentId ? { disputePaymentId } : {}),
           ...(attempt ? { attemptId: attempt.attemptId } : {}),
         });
       }

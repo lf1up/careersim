@@ -305,6 +305,7 @@ export const billingOrders = pgTable(
     checkoutId: text("checkout_id"),
     dispute: text("dispute").notNull().default("none"),
     disputeAt: timestamp("dispute_at", { withTimezone: true }),
+    disputePaymentId: text("dispute_payment_id"),
   },
   (t) => [
     primaryKey({ columns: [t.provider, t.orderId] }),
@@ -335,6 +336,7 @@ export const billingWebhookInbox = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     orderId: text("order_id"),
     dispute: text("dispute"),
+    disputePaymentId: text("dispute_payment_id"),
     receivedAt: timestamp("received_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

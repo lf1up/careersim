@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -228,6 +229,32 @@ describe("Freemius creation claims", () => {
   );
 });
 
+describe("Freemius claim ownership before customer creation", () => {
+  it.each(["replaced", "finished"] as const)(
+    "rejects a %s claim before posting a customer",
+    async (state) => {
+      const { db, userId, attemptId, claimExpiresAt } = await setup();
+      if (state === "finished")
+        await db
+          .update(billingCheckoutAttempts)
+          .set({ status: "pending" })
+          .where(eq(billingCheckoutAttempts.attemptId, attemptId));
+      const request = transport();
+      await expect(
+        createFreemiusProvider(freemiusConfig(), db, request).createCheckout({
+          userId,
+          choice,
+          attemptId,
+          claimExpiresAt:
+            state === "replaced"
+              ? new Date(claimExpiresAt.getTime() + 1_000)
+              : claimExpiresAt,
+        }),
+      ).rejects.toMatchObject({ code: "billing_identity_mismatch" });
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+});
 describe("Freemius payment normalization", () => {
   it("joins verified payment, license and subscription ownership into a paid snapshot", async () => {
     const { db, userId } = await setup();

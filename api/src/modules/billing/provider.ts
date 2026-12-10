@@ -19,6 +19,7 @@ export interface ProviderReferences {
     orderId: string;
     dispute: "open" | "lost";
     occurredAt?: Date;
+    paymentId?: string;
   }>;
   orders?: Array<{
     orderId: string;

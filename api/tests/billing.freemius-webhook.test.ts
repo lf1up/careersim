@@ -161,7 +161,7 @@ it("stores payment dispute suspension against the original payment", async () =>
     ).statusCode,
   ).toBe(200);
   expect((await handle.db.select().from(billingWebhookInbox))[0]).toMatchObject(
-    { orderId: "sandbox:40", dispute: "open" },
+    { orderId: "sandbox:40", dispute: "open", disputePaymentId: "41" },
   );
 });
 it("retains acknowledged work when authoritative synchronization fails", async () => {
