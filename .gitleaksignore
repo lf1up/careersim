@@ -32,3 +32,6 @@ b79eaef5c9b3f6bc6e9e5d2a1f621fb3f3f20b32:infrastructure/k8s/overlays/prod/kustom
 # False positives: public Figma file keys (URL identifiers, not credentials).
 2bba4f390993ca0ffeec78198ef4085f5172bf6b:landing/figma/design-source.json:generic-api-key:2
 2bba4f390993ca0ffeec78198ef4085f5172bf6b:landing/figma/sync-summary.json:generic-api-key:4
+#
+# False positive: synthetic Freemius secret used only to sign mock webhook fixtures.
+156aa7e4d8faecf44bd5f1e304823e4585e52aad:api/tests/helpers/freemius.ts:generic-api-key:5

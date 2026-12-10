@@ -58,6 +58,7 @@ export const planCatalogSchema = z.object({
 export type PlanCatalog = z.infer<typeof planCatalogSchema>;
 export const paidOrderSchema = z.object({
   orderId: z.string(),
+  attemptId: z.uuid().optional(),
   checkoutId: z.string().nullish(),
   productId: z.string(),
   start: z.coerce.date(),
@@ -65,6 +66,8 @@ export const paidOrderSchema = z.object({
   totalAmount: z.number().int().nonnegative(),
   refundedAmount: z.number().int().nonnegative().nullable(),
   dispute: z.enum(["none", "open", "lost", "won"]),
+  disputeAt: z.coerce.date().nullish(),
+  disputePaymentId: z.string().nullish(),
 });
 export type PaidOrder = z.infer<typeof paidOrderSchema>;
 export const pendingChangeSchema = z.object({
@@ -79,6 +82,7 @@ export const billingSnapshotSchema = z.discriminatedUnion("kind", [
     billingCountry: billingCountrySchema.nullish(),
     billingCountryMismatch: z.boolean().optional(),
     subscriptionId: z.string(),
+    licenseId: z.string().optional(),
     productId: z.string(),
     choice: billingChoiceSchema.nullable(),
     status: z.string(),

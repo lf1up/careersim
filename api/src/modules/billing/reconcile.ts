@@ -4,6 +4,7 @@ import {
   billingCustomers,
   billingProviderCustomers,
   billingWebhookInbox,
+  billingSubscriptions,
 } from "../../db/schema.js";
 import type { BillingProviderId } from "./routing.js";
 import type { SyncCustomer } from "./sync.js";
@@ -71,6 +72,30 @@ export function createBillingReconciler({
             await db
               .update(billingWebhookInbox)
               .set({ userId: customer.userId })
+              .where(
+                and(
+                  eq(billingWebhookInbox.provider, event.provider),
+                  eq(billingWebhookInbox.eventId, event.eventId),
+                ),
+              );
+          }
+        }
+        if (!event.userId && event.licenseId) {
+          const owners = await db
+            .select({ userId: billingSubscriptions.userId })
+            .from(billingSubscriptions)
+            .where(
+              and(
+                eq(billingSubscriptions.provider, event.provider),
+                eq(billingSubscriptions.licenseId, event.licenseId),
+              ),
+            );
+          const ownerIds = new Set(owners.map((owner) => owner.userId));
+          if (ownerIds.size === 1) {
+            event.userId = owners[0]?.userId ?? null;
+            await db
+              .update(billingWebhookInbox)
+              .set({ userId: event.userId })
               .where(
                 and(
                   eq(billingWebhookInbox.provider, event.provider),
