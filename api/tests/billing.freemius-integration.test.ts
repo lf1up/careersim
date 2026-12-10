@@ -1,4 +1,4 @@
-import { buildTestApp } from "./helpers/build-test-app.js";
+import { buildTestApp, registerAndAuth } from "./helpers/build-test-app.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
@@ -32,6 +32,7 @@ import { FakeBillingProvider } from "./helpers/fake-billing-provider.js";
 const handles: ReturnType<typeof createPgliteClient>[] = [];
 afterEach(async () => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   for (const handle of handles.splice(0)) await handle.close();
 });
 async function waitForCheckpoint(
@@ -863,19 +864,40 @@ it("retains country verification for a link-only order after its attempt complet
   }
 });
 
-it("boots the installed Freemius adapter from complete billing configuration", async () => {
+it("boots and uses the installed Freemius adapter from complete configuration", async () => {
+  const request = vi.fn<typeof fetch>(async (input) => {
+    if (String(input).includes("/subscriptions.json"))
+      return Response.json({ subscriptions: [] });
+    if (String(input).includes("/payments.json"))
+      return Response.json({ payments: [] });
+    throw new Error("Unexpected provider request");
+  });
+  vi.stubGlobal("fetch", request);
   const h = await buildTestApp({ billing: { config: freemiusConfig() } });
   try {
+    const { userId, authHeader } = await registerAndAuth(h.app);
+    await h.db.db
+      .insert(billingProviderCustomers)
+      .values({ userId, provider: "freemius", customerId: "sandbox:10" });
     const response = await h.app.inject({
-      method: "GET",
-      url: "/v1/billing/catalog",
+      method: "POST",
+      url: "/v1/billing/refresh",
+      headers: authHeader,
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json().plans).toContainEqual(
-      expect.objectContaining({ tier: "plus", availability: "available" }),
+    expect(response.json()).toMatchObject({
+      tier: "free",
+      confirmationPending: false,
+    });
+    expect(request.mock.calls.map(([url]) => String(url))).toEqual(
+      expect.arrayContaining([
+        "https://api.freemius.com/v1/products/100/users/10/subscriptions.json?filter=all&count=50&offset=0",
+        "https://api.freemius.com/v1/products/100/users/10/payments.json?filter=all&extended=true&count=50&offset=0",
+      ]),
     );
   } finally {
     await h.close();
+    vi.unstubAllGlobals();
   }
 });
 
@@ -960,3 +982,137 @@ it("does not overwrite a create URL when recovery loses a save race", async () =
     vi.restoreAllMocks();
   }
 });
+
+it("preserves payment-effect order when dispute decisions share a timestamp", async () => {
+  const { db, billing, userId, state, request } = await setup();
+  await billing.startCheckout({ userId, choice });
+  vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+  state.paid = true;
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  const openEffect = {
+    ...fsPayment,
+    id: "41",
+    type: "disputed",
+    bound_payment_id: "40",
+    created: "2026-11-17 12:00:00",
+  };
+  let effects = [openEffect];
+  request.mockImplementation(async (input, init) =>
+    String(input).includes("/payments.json")
+      ? Response.json({
+          payments: [
+            { ...fsPayment, created: "2026-11-15 12:00:00" },
+            ...effects,
+          ],
+        })
+      : transport(input, init),
+  );
+  expect(await billing.refresh(userId)).toMatchObject({
+    tier: "free",
+    reason: "disputed",
+  });
+  effects = [...effects, { ...openEffect, id: "42", type: "won_dispute" }];
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  expect(await db.select().from(billingOrders)).toMatchObject([
+    { dispute: "won", disputePaymentId: "42" },
+  ]);
+  effects = effects.filter((effect) => effect.id === "41");
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  await db.insert(billingWebhookInbox).values({
+    provider: "freemius",
+    eventId: "sandbox:99",
+    userId,
+    orderId: "sandbox:40",
+    dispute: "open",
+    eventType: "payment.dispute.created",
+    occurredAt: new Date("2026-11-17T12:00:00Z"),
+    disputePaymentId: "43",
+  });
+  expect(await billing.refresh(userId)).toMatchObject({
+    tier: "free",
+    reason: "disputed",
+  });
+  effects = [...effects, { ...openEffect, id: "44", type: "won_dispute" }];
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  expect(await db.select().from(billingOrders)).toMatchObject([
+    { dispute: "won", disputePaymentId: "44" },
+  ]);
+});
+it("attributes an old delivered link without crediting an undelivered reservation", async () => {
+  const { db, billing, userId, state, request } = await setup();
+  await billing.startCheckout({
+    userId,
+    choice: { ...choice, billingCountry: "US" },
+  });
+  const [original] = await db.select().from(billingCheckoutAttempts);
+  if (!original) throw new Error("Missing delivered link");
+  await db.update(billingCheckoutAttempts).set({ status: "expired" });
+  vi.setSystemTime(new Date("2026-11-15T12:31:00Z"));
+  await db.insert(billingCheckoutAttempts).values({
+    userId,
+    provider: "freemius",
+    attemptId: randomUUID(),
+    ...choice,
+    billingCountry: "CA",
+    status: "creating",
+    createdAt: new Date(),
+    createClaimExpiresAt: new Date(Date.now() + 30_000),
+  });
+  state.paid = true;
+  const transport = request.getMockImplementation();
+  if (!transport) throw new Error("Missing transport");
+  request.mockImplementation(async (input, init) =>
+    String(input).includes("/payments.json")
+      ? Response.json({
+          payments: [{ ...fsPayment, created: "2026-11-15 12:31:00" }],
+        })
+      : String(input).includes("/subscriptions.json")
+        ? Response.json({
+            subscriptions: [{ ...fsSubscription, country_code: "GB" }],
+          })
+        : transport(input, init),
+  );
+  expect(await billing.refresh(userId)).toMatchObject({ tier: "plus" });
+  expect(await db.select().from(billingProviderCustomers)).toMatchObject([
+    {
+      snapshot: {
+        billingCountry: "GB",
+        billingCountryMismatch: true,
+        orders: [{ attemptId: original.attemptId }],
+      },
+    },
+  ]);
+});
+
+it.each(["create", "reuse"] as const)(
+  "does not return a %s link when database commit crosses its deadline",
+  async (path) => {
+    const { db, billing, userId } = await setup();
+    if (path === "reuse") {
+      await billing.startCheckout({ userId, choice });
+      vi.setSystemTime(new Date("2026-11-15T12:29:59Z"));
+    }
+    const transaction = db.transaction.bind(db);
+    vi.spyOn(db, "transaction").mockImplementation(async (fn, options) => {
+      const result = await transaction(fn, options);
+      if (
+        Array.isArray(result) ||
+        (typeof result === "object" &&
+          result !== null &&
+          "kind" in result &&
+          result.kind === "reuse")
+      ) {
+        vi.setSystemTime(new Date("2026-11-15T12:30:01Z"));
+      }
+      return result;
+    });
+    try {
+      await expect(
+        billing.startCheckout({ userId, choice }),
+      ).rejects.toMatchObject({ code: "billing_checkout_pending" });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  },
+);

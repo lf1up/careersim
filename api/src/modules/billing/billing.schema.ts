@@ -67,6 +67,7 @@ export const paidOrderSchema = z.object({
   refundedAmount: z.number().int().nonnegative().nullable(),
   dispute: z.enum(["none", "open", "lost", "won"]),
   disputeAt: z.coerce.date().nullish(),
+  disputePaymentId: z.string().nullish(),
 });
 export type PaidOrder = z.infer<typeof paidOrderSchema>;
 export const pendingChangeSchema = z.object({

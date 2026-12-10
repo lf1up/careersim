@@ -33,6 +33,7 @@ interface Evidence {
   customerId: string | null;
   orderId?: string | null;
   dispute?: string | null;
+  disputePaymentId?: string | null;
   licenseId?: string | null;
   licenseDeleted?: number;
   occurredAt?: Date;
@@ -344,6 +345,7 @@ export const freemiusBillingWebhookRoutes: FastifyPluginAsync<
           licenseId,
           licenseDeleted: deleted ? 1 : 0,
           occurredAt: event.created,
+          disputePaymentId: payment?.id,
           orderId: payment?.id
             ? reference(payment.bound_payment_id ?? payment.id)
             : null,
