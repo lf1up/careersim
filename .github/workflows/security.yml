@@ -86,6 +86,13 @@ jobs:
       # - CVE-2026-45833 (post-auth RCE via update_collection)
       # - CVE-2026-45830 (cross-tenant IDOR)
       # - CVE-2026-45831 (RBAC ignores resource context)
+      # orjson CVEs are unpatched on PyPI: 3.13.0 is still affected.
+      # Transitive via langsmith, chromadb, and gradio. Revisit when a
+      # patched orjson release lands.
+      # - PYSEC-2026-4403 / CVE-2026-111182 (hash collisions in loads())
+      # - PYSEC-2026-4404 / CVE-2026-111186 (heap overflow in dumps())
+      # - PYSEC-2026-4405 / CVE-2026-111189 (UAF in loads() with memoryview)
+      # - PYSEC-2026-4406 / CVE-2026-120506 (heap overflow in dumps() arrays)
       # The export is already a hashed lock. pip would re-resolve it and reject
       # pillow==13.0.0 because Gradio still requires pillow<13.
       - name: Audit dependencies
@@ -94,7 +101,11 @@ jobs:
             --ignore-vuln PYSEC-2026-311 \
             --ignore-vuln CVE-2026-45830 \
             --ignore-vuln CVE-2026-45831 \
-            --ignore-vuln CVE-2026-45833
+            --ignore-vuln CVE-2026-45833 \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
   secrets:
     name: Secret scan (gitleaks)
