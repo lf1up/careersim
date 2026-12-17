@@ -11,6 +11,8 @@ dependencies = [
     "langchain-openai>=0.2.0",
     "langchain-chroma>=0.2.0",
     "langchain-text-splitters>=0.3.0",
+    # Patched orjson fork. The extra keeps existing transitive imports working.
+    "meteorjson[orjson]>=3.13.0,<4",
     # Floor raised for PYSEC-2026-2179 (fixed in 6.16.0).
     "gradio>=6.16.0",
     "fastapi>=0.115.0",
@@ -59,6 +61,8 @@ voice-cloud = [
 ]
 
 [tool.uv]
+# PYSEC-2026-4403 through PYSEC-2026-4406. Legacy imports use meteorjson.
+exclude-dependencies = ["orjson"]
 override-dependencies = [
     # Gradio 6.30.0 still requires pillow<13. 13.0.0 fixes the parser CVEs (PYSEC-2026-4327).
     "pillow>=13.0.0",
