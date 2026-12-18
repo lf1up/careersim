@@ -10,6 +10,18 @@ export type BillingConfig = Pick<
   | "BILLING_ENABLED"
   | "BILLING_DEFAULT_PROVIDER"
   | "BILLING_COUNTRY_PROVIDERS"
+  | "FREEMIUS_ENABLED"
+  | "FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED"
+  | "FREEMIUS_ENVIRONMENT"
+  | "FREEMIUS_API_KEY"
+  | "FREEMIUS_SECRET_KEY"
+  | "FREEMIUS_PUBLIC_KEY"
+  | "FREEMIUS_PRODUCT_ID"
+  | "FREEMIUS_PLUS_PLAN_ID"
+  | "FREEMIUS_PLUS_PRICING_ID"
+  | "FREEMIUS_PRO_PLAN_ID"
+  | "FREEMIUS_PRO_PRICING_ID"
+  | "FREEMIUS_PORTAL_ENABLED"
   | "CREEM_ENABLED"
   | "POLAR_ENABLED"
   | "CREEM_ENVIRONMENT"
@@ -63,7 +75,29 @@ export const proBenefits = [
   "Help decide the project's future together",
   "Early access to upcoming features, including MCP and API access",
 ];
+export function providerPurchasesEnabled(
+  config: BillingConfig,
+  provider: BillingProviderId,
+): boolean {
+  return (
+    config.BILLING_ENABLED &&
+    providerEnabled(config, provider) &&
+    (provider !== "freemius" || config.FREEMIUS_SINGLE_SUBSCRIPTION_VERIFIED)
+  );
+}
 export function buildPlanCatalog(config: BillingConfig): PlanCatalog {
+  const routableProviders = new Set([
+    config.BILLING_DEFAULT_PROVIDER,
+    ...Object.values(config.BILLING_COUNTRY_PROVIDERS),
+  ]);
+  const hasCheckout = (tier: BillingChoice["tier"]) =>
+    [...routableProviders].some(
+      (provider) =>
+        provider !== undefined &&
+        providerPurchasesEnabled(config, provider) &&
+        productForChoice(config, { tier, interval: "month" }, provider) &&
+        productForChoice(config, { tier, interval: "year" }, provider),
+    );
   const free: PlanLimits = {
     sessionsCreateMax: config.SESSIONS_CREATE_MAX,
     sessionsWindowMs: config.SESSIONS_CREATE_WINDOW_MS,
@@ -111,7 +145,11 @@ export function buildPlanCatalog(config: BillingConfig): PlanCatalog {
         name: "Plus",
         limits: plus,
         benefits: coreBenefits,
-        availability: config.BILLING_ENABLED ? "available" : "billing_disabled",
+        availability: !config.BILLING_ENABLED
+          ? "billing_disabled"
+          : hasCheckout("plus")
+            ? "available"
+            : "coming_soon",
         prices: [
           {
             interval: "month",
@@ -136,20 +174,7 @@ export function buildPlanCatalog(config: BillingConfig): PlanCatalog {
         benefits: [...coreBenefits, ...proBenefits],
         availability: !config.BILLING_ENABLED
           ? "billing_disabled"
-          : (["creem", "polar"] as const).some(
-                (provider) =>
-                  providerEnabled(config, provider) &&
-                  productForChoice(
-                    config,
-                    { tier: "pro", interval: "month" },
-                    provider,
-                  ) &&
-                  productForChoice(
-                    config,
-                    { tier: "pro", interval: "year" },
-                    provider,
-                  ),
-              ) && config.PRO_CHANNEL_URL
+          : hasCheckout("pro") && config.PRO_CHANNEL_URL
             ? "available"
             : "coming_soon",
         prices: [
@@ -177,6 +202,14 @@ export function productForChoice(
   choice: BillingChoice,
   provider: BillingProviderId = config.BILLING_DEFAULT_PROVIDER,
 ): string {
+  if (provider === "freemius") {
+    const tier = choice.tier === "plus" ? "PLUS" : "PRO";
+    const plan = config[`FREEMIUS_${tier}_PLAN_ID`];
+    const pricing = config[`FREEMIUS_${tier}_PRICING_ID`];
+    return config.FREEMIUS_PRODUCT_ID && plan && pricing
+      ? `freemius:${config.FREEMIUS_ENVIRONMENT}:${config.FREEMIUS_PRODUCT_ID}:${plan}:${pricing}:${choice.interval}`
+      : "";
+  }
   const prefix = provider === "creem" ? "CREEM" : "POLAR";
   const tier = choice.tier === "plus" ? "PLUS" : "PRO";
   const interval = choice.interval === "month" ? "MONTHLY" : "YEARLY";

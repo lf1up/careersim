@@ -13,8 +13,10 @@ import {
   billingWebhookInbox,
   billingCheckoutAttempts,
   users,
+  billingSubscriptions,
 } from "../../db/schema.js";
 import type { SyncCustomer } from "./sync.js";
+import { freemiusTimestampSchema } from "./freemius.js";
 import type { BillingProviderId } from "./routing.js";
 
 interface WebhookOptions {
@@ -31,6 +33,10 @@ interface Evidence {
   customerId: string | null;
   orderId?: string | null;
   dispute?: string | null;
+  disputePaymentId?: string | null;
+  licenseId?: string | null;
+  licenseDeleted?: number;
+  occurredAt?: Date;
 }
 function rawParser(app: FastifyInstance) {
   app.removeContentTypeParser("application/json");
@@ -62,7 +68,7 @@ async function receive(
   evidence: Evidence,
   reply: FastifyReply,
 ) {
-  const acknowledgement = evidence.provider === "creem" ? 200 : 202;
+  const acknowledgement = evidence.provider === "polar" ? 202 : 200;
   await options.db
     .insert(billingWebhookInbox)
     .values(evidence)
@@ -201,6 +207,163 @@ const creemReference = z.object({
 });
 const refId = (value: z.infer<typeof remoteRef> | null | undefined) =>
   typeof value === "string" ? value : (value?.id ?? null);
+
+const freemiusId = z
+  .union([
+    z.string().regex(/^[1-9]\d*$/),
+    z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  ])
+  .transform(String);
+const freemiusObject = z.object({
+  id: freemiusId.optional(),
+  user_id: freemiusId.nullish(),
+  plugin_id: freemiusId.optional(),
+  license_id: freemiusId.nullish(),
+  bound_payment_id: freemiusId.nullish(),
+  environment: z.union([z.literal(0), z.literal(1)]).optional(),
+});
+const freemiusEvent = z.object({
+  id: freemiusId,
+  created: freemiusTimestampSchema,
+  type: z.string().min(1).max(255),
+  plugin_id: freemiusId.optional(),
+  user_id: freemiusId.nullish(),
+  objects: z
+    .object({
+      license: z.union([freemiusObject, z.literal(false)]).nullish(),
+      payment: freemiusObject.nullish(),
+      subscription: freemiusObject.nullish(),
+    })
+    .optional(),
+  data: z.object({ license_id: freemiusId.optional() }).optional(),
+});
+export const freemiusBillingWebhookRoutes: FastifyPluginAsync<
+  WebhookOptions & {
+    productId: string;
+    environment: "sandbox" | "production";
+  }
+> = async (app, options) => {
+  rawParser(app);
+  app.post(
+    "/billing/webhook/freemius",
+    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      if (!options.enabled)
+        return reply.code(503).send({ error: "billing_provider_disabled" });
+      const body = request.body;
+      const signature = request.headers["x-signature"];
+      if (!Buffer.isBuffer(body))
+        return reply.code(400).send({ error: "billing_invalid_body" });
+      if (
+        typeof signature !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(signature) ||
+        !options.secret
+      )
+        return reply.code(403).send({ error: "billing_invalid_signature" });
+      const expected = createHmac("sha256", options.secret)
+        .update(body)
+        .digest();
+      if (!timingSafeEqual(expected, Buffer.from(signature, "hex")))
+        return reply.code(403).send({ error: "billing_invalid_signature" });
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(body.toString("utf8"));
+      } catch {
+        return reply.code(400).send({ error: "billing_invalid_body" });
+      }
+      const parsed = freemiusEvent.safeParse(decoded);
+      if (!parsed.success)
+        return reply.code(400).send({ error: "billing_invalid_body" });
+      const event = parsed.data;
+      if (!/^(license|payment|subscription)\./.test(event.type))
+        return reply.code(200).send({ received: true, ignored: true });
+      const license = event.objects?.license || null;
+      const payment = event.objects?.payment;
+      const subscription = event.objects?.subscription;
+      const objects = [license, payment, subscription].filter(
+        (value) => value != null,
+      );
+      const environment = options.environment === "sandbox" ? 1 : 0;
+      if (
+        (event.plugin_id && event.plugin_id !== options.productId) ||
+        objects.some(
+          (value) =>
+            (value.plugin_id && value.plugin_id !== options.productId) ||
+            (value.environment !== undefined &&
+              value.environment !== environment),
+        )
+      )
+        return reply.code(400).send({ error: "billing_identity_mismatch" });
+      const deleted = event.type === "license.deleted";
+      if (
+        !deleted &&
+        !objects.some((value) => value.environment === environment)
+      )
+        return reply.code(400).send({ error: "billing_invalid_body" });
+      const reference = (value: string) => `${options.environment}:${value}`;
+      const rawLicenseId =
+        license?.id ??
+        payment?.license_id ??
+        subscription?.license_id ??
+        event.data?.license_id;
+      const licenseId = rawLicenseId ? reference(rawLicenseId) : null;
+      const customerIds = new Set(
+        [event.user_id, ...objects.map((value) => value.user_id)].filter(
+          (value) => value != null,
+        ),
+      );
+      if (customerIds.size > 1)
+        return reply.code(409).send({ error: "billing_identity_mismatch" });
+      const rawCustomerId = [...customerIds][0];
+      const customerId = rawCustomerId ? reference(rawCustomerId) : null;
+      let userId = await storedUser(options, "freemius", customerId);
+      if (licenseId) {
+        const owners = await options.db
+          .select({ userId: billingSubscriptions.userId })
+          .from(billingSubscriptions)
+          .where(
+            and(
+              eq(billingSubscriptions.provider, "freemius"),
+              eq(billingSubscriptions.licenseId, licenseId),
+            ),
+          );
+        const ids = new Set(owners.map((owner) => owner.userId));
+        if (ids.size > 1 || (userId && ids.size && !ids.has(userId)))
+          return reply.code(409).send({ error: "billing_identity_mismatch" });
+        userId ??= owners[0]?.userId ?? null;
+      }
+      if (deleted && !licenseId)
+        return reply.code(400).send({ error: "billing_invalid_body" });
+      return receive(
+        options,
+        {
+          provider: "freemius",
+          eventId: reference(event.id),
+          eventType: event.type,
+          userId,
+          customerId,
+          licenseId,
+          licenseDeleted: deleted ? 1 : 0,
+          occurredAt: event.created,
+          disputePaymentId: payment?.id,
+          orderId: payment?.id
+            ? reference(payment.bound_payment_id ?? payment.id)
+            : null,
+          dispute:
+            event.type === "payment.dispute.created"
+              ? "open"
+              : event.type === "payment.dispute.lost"
+                ? "lost"
+                : event.type === "payment.dispute.won"
+                  ? "won"
+                  : null,
+        },
+        reply,
+      );
+    },
+  );
+};
+
 export const creemBillingWebhookRoutes: FastifyPluginAsync<
   WebhookOptions
 > = async (app, options) => {
