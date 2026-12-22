@@ -27,3 +27,6 @@ overrides:
   zod@>=4.0.0 <4.6.6: '>=4.6.6 <5.0.0'
   follow-redirects@>=1.16.0 <=1.16.1: '>=1.16.2 <2.0.0'
   minimatch@>=10.0.0 <11.0.1: '>=11.0.1 <12.0.0'
+  # GHSA-wp8c-jm64-5g84 / CVE-2026-133245: parse5 DoS via consecutive low surrogates.
+  # Transitive via isomorphic-dompurify > jsdom. 8.0.1 is still inside jsdom 29.x.
+  parse5@>=7.0.0 <8.1.1: '>=8.1.1 <9.0.0'
