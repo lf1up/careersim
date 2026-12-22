@@ -214,6 +214,18 @@ const EnvSchema = z
     FREEMIUS_PRO_PLAN_ID: z.string().default(""),
     FREEMIUS_PRO_PRICING_ID: z.string().default(""),
     FREEMIUS_PORTAL_ENABLED: bool,
+    FREEMIUS_CHECKOUT_RETURN_URL: z.union([
+      z.literal(""),
+      z.url().refine((value) => {
+        try {
+          const url = new URL(value);
+          return url.protocol === "https:" && !url.username && !url.password &&
+            !url.search && !url.hash && url.pathname.endsWith("/billing/freemius/return");
+        } catch {
+          return false;
+        }
+      }, "Use the public HTTPS Freemius return endpoint without query parameters"),
+    ]).default(""),
     CREEM_ENABLED: bool,
     POLAR_ENABLED: bool,
     CREEM_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
@@ -294,6 +306,15 @@ const EnvSchema = z
       }),
   })
   .superRefine((env, ctx) => {
+    if (env.FREEMIUS_CHECKOUT_RETURN_URL) {
+      const prefix = env.API_VERSION_PREFIX ? `/${env.API_VERSION_PREFIX}` : "";
+      if (URL.parse(env.FREEMIUS_CHECKOUT_RETURN_URL)?.pathname !== `${prefix}/billing/freemius/return`)
+        ctx.addIssue({
+          code: "custom",
+          path: ["FREEMIUS_CHECKOUT_RETURN_URL"],
+          message: "The Freemius return path must use the configured API version prefix",
+        });
+    }
     for (const key of [
       "SESSIONS_CREATE_WINDOW",
       "CHAT_MESSAGES_WINDOW",

@@ -11,6 +11,7 @@ export type ProviderCheckout = {
   expiresAt: Date | null;
   state?: "open" | "completed" | "closed";
 } & ({ kind?: "session"; id: string } | { kind: "link"; id: null });
+export type HostedPurchaseProof = { redirectQuery: string } | { licenseKey: string };
 export interface ProviderReferences {
   licenseIds?: string[];
   failedRenewals?: Array<{ licenseId: string; occurredAt: Date }>;
@@ -39,6 +40,13 @@ export interface ProviderReferences {
   }>;
 }
 export interface BillingProvider {
+  readHostedPurchase?(proof: HostedPurchaseProof): Promise<{
+    customerId: string;
+    email: string;
+    licenseId: string;
+    subscriptionId?: string;
+    paymentId?: string;
+  } | null>;
   fetchSnapshot(
     userId: string,
     references?: ProviderReferences,

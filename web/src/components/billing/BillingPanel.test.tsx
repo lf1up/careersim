@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const { account, refresh, portal, pro, change, catalogFetch } = vi.hoisted(() => ({ account: vi.fn(), refresh: vi.fn(), portal: vi.fn(), pro: vi.fn(), change: vi.fn(), catalogFetch: vi.fn() }));
-vi.mock('@/lib/billing', async (original) => ({ ...await original<typeof import('@/lib/billing')>(), getBillingAccount: account, refreshBillingAccount: refresh, createBillingPortal: portal, getProAccess: pro, scheduleBillingChange: change, fetchPlanCatalog: catalogFetch }));
+const { account, refresh, portal, pro, change, catalogFetch, activate } = vi.hoisted(() => ({ account: vi.fn(), refresh: vi.fn(), portal: vi.fn(), pro: vi.fn(), change: vi.fn(), catalogFetch: vi.fn(), activate: vi.fn() }));
+vi.mock('@/lib/billing', async (original) => ({ ...await original<typeof import('@/lib/billing')>(), getBillingAccount: account, refreshBillingAccount: refresh, createBillingPortal: portal, getProAccess: pro, scheduleBillingChange: change, fetchPlanCatalog: catalogFetch, resumeFreemiusActivation: activate }));
 import { ApiError } from '@/lib/api';
 import { catalog, freeAccount, plusLimits, proLimits } from './fixtures';
 import { BillingPanel } from './BillingPanel';
@@ -15,6 +15,19 @@ const proAccount = { ...plus, tier: 'pro' as const, limits: proLimits, proAccess
 } };
 beforeEach(() => { vi.stubEnv('NEXT_PUBLIC_PRICING_ENABLED', 'true'); vi.clearAllMocks(); account.mockResolvedValue(freeAccount); refresh.mockResolvedValue(freeAccount); catalogFetch.mockResolvedValue(catalog); pro.mockReset().mockResolvedValue({ channelUrl: 'https://community.example/private', instructions: 'Use your CareerSIM email for membership verification.' }); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+it('lets a buyer resume Freemius activation from their receipt', async () => {
+  account.mockResolvedValueOnce({ ...freeAccount, freemiusActivationAvailable: true }).mockResolvedValue(plus);
+  activate.mockResolvedValueOnce(plus);
+  render(<BillingPanel />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume activation' }));
+  const field = screen.getByLabelText('License key from your Freemius receipt');
+  expect(field).toHaveAttribute('type', 'password');
+  fireEvent.change(field, { target: { value: 'receipt-license-key' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Activate purchase' }));
+  expect(await screen.findByText('Subscription active')).toBeVisible();
+  expect(activate).toHaveBeenCalledWith('receipt-license-key');
+  expect(field).not.toBeInTheDocument();
+});
 it('keeps checkout pending until authoritative activation without re-login', async () => {
   const pending = { ...freeAccount, pendingCheckout: true, confirmationPending: true };
   account.mockResolvedValueOnce(pending).mockResolvedValue(plus);

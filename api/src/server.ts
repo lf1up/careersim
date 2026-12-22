@@ -523,7 +523,10 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
         nodeEnv: opts.nodeEnv,
         jwtExpiresIn: opts.jwtExpiresIn ?? '7d',
       });
-      await scope.register(billingRoutes, { service: billingService, catalog: billingCatalog });
+      await scope.register(billingRoutes, {
+        service: billingService, catalog: billingCatalog,
+        freemiusReturnWebAppUrl: billingConfig.FREEMIUS_CHECKOUT_RETURN_URL ? opts.webAppUrl : undefined,
+      });
       await scope.register(freemiusBillingWebhookRoutes, { db: opts.db, secret: billingConfig.FREEMIUS_SECRET_KEY, productId: billingConfig.FREEMIUS_PRODUCT_ID, environment: billingConfig.FREEMIUS_ENVIRONMENT, enabled: Boolean(billingProviders.freemius), syncCustomer });
       await scope.register(creemBillingWebhookRoutes, { db: opts.db, secret: billingConfig.CREEM_WEBHOOK_SECRET, enabled: Boolean(billingProviders.creem), syncCustomer });
       await scope.register(billingWebhookRoutes, { db: opts.db, secret: billingConfig.POLAR_WEBHOOK_SECRET, enabled: Boolean(billingProviders.polar), syncCustomer });

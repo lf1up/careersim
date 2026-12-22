@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { Freemius } from "@freemius/sdk";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
@@ -231,16 +232,17 @@ export function createFreemiusProvider(
     return value;
   }
   async function link(
-    customerId: string,
     choice: BillingChoice,
+    buyer: { customerId: string } | { email: string },
   ): Promise<ProviderCheckout> {
-    const customer = remote(customerId);
-    const token = await call(
-      `users/${customer}/tokens/checkout.json`,
-      z.object({ token: z.string().min(1) }),
-      "POST",
-    );
-    if (!token) throw providerError();
+    const token = "customerId" in buyer
+      ? await call(
+          `users/${remote(buyer.customerId)}/tokens/checkout.json`,
+          z.object({ token: z.string().min(1) }),
+          "POST",
+        )
+      : null;
+    if ("customerId" in buyer && !token) throw providerError();
     const tier = choice.tier === "plus" ? "PLUS" : "PRO";
     const checkout = await sdk.checkout.create({
       isSandbox: environment === 1,
@@ -254,9 +256,10 @@ export function createFreemiusProvider(
       .setCurrency("usd", "usd", false)
       .setTrial(false)
       .setCancelButton(new URL("/profile", config.WEB_APP_URL).toString());
+    if ("email" in buyer) checkout.setUser({ email: buyer.email }, true);
     const url = new URL(checkout.getLink());
     if (url.origin !== "https://checkout.freemius.com") throw providerError();
-    url.searchParams.set("user_token", token.token);
+    if (token) url.searchParams.set("user_token", token.token);
     url.searchParams.set("readonly_user", "true");
     url.searchParams.set("disable_licenses_selector", "true");
     url.searchParams.set("hide_coupon", "true");
@@ -301,6 +304,8 @@ export function createFreemiusProvider(
       await db.transaction((tx) => requireCreateClaim(tx, input));
       if (!input.claimExpiresAt || input.claimExpiresAt <= new Date())
         mismatch();
+      if (config.FREEMIUS_CHECKOUT_RETURN_URL)
+        return link(input.choice, { email: user.email });
       const verifiedAt = user.verifiedAt.getTime();
       const customer = await call(
         "users.json",
@@ -355,7 +360,7 @@ export function createFreemiusProvider(
         if (binding?.customerId !== createdCustomerId) mismatch();
       });
     }
-    return link(customerId, input.choice);
+    return link(input.choice, { customerId });
   }
   async function fetchSnapshot(
     _userId: string,
@@ -631,11 +636,70 @@ export function createFreemiusProvider(
       )[0] ?? { kind: "none" }
     );
   }
+  const activationLicense = owned.extend({ secret_key: z.string().min(1) });
+  async function readHostedPurchase(
+    proof: Parameters<NonNullable<BillingProvider["readHostedPurchase"]>>[0],
+  ) {
+    let identity: { userId: string; licenseId: string; subscriptionId?: string; paymentId?: string; email?: string };
+    if ("redirectQuery" in proof) {
+      const { redirectQuery } = proof;
+      if (!redirectQuery.startsWith("?") || redirectQuery.includes("#") ||
+          !/[?&]signature=[a-f0-9]{64}$/.test(redirectQuery)) return null;
+      const keys = [...new URLSearchParams(redirectQuery).keys()];
+      if (new Set(keys).size !== keys.length) return null;
+      const info = await sdk.checkout.processRedirect(config.FREEMIUS_CHECKOUT_RETURN_URL + redirectQuery);
+      if (!info || info.action !== "purchase" || info.trial) return null;
+      const parsed = z.object({
+        user_id: id,
+        license_id: id,
+        subscription_id: id.nullable(),
+        payment_id: id.nullable(),
+        email: z.email(),
+      }).safeParse(info);
+      if (!parsed.success) return null;
+      identity = {
+        userId: parsed.data.user_id,
+        licenseId: parsed.data.license_id,
+        subscriptionId: parsed.data.subscription_id ?? undefined,
+        paymentId: parsed.data.payment_id ?? undefined,
+        email: parsed.data.email,
+      };
+    } else {
+      const query = new URLSearchParams({
+        search: proof.licenseKey, count: "5",
+        fields: "id,user_id,plugin_id,environment,secret_key",
+      });
+      const response = await call(`licenses.json?${query}`, z.object({ licenses: z.array(activationLicense) }));
+      const key = Buffer.from(proof.licenseKey);
+      const matches = response?.licenses.filter((license) => {
+        const candidate = Buffer.from(license.secret_key);
+        return license.plugin_id === config.FREEMIUS_PRODUCT_ID &&
+          license.environment === environment && candidate.length === key.length &&
+          timingSafeEqual(candidate, key);
+      });
+      if (matches?.length !== 1) return null;
+      identity = { userId: matches[0]!.user_id, licenseId: matches[0]!.id };
+    }
+    const customer = await call(
+      `users/${identity.userId}.json?fields=id,email`,
+      z.object({ id, email: z.email() }), "GET", undefined, true,
+    );
+    if (!customer || customer.id !== identity.userId ||
+        (identity.email && identity.email.toLowerCase() !== customer.email.toLowerCase())) return null;
+    return {
+      customerId: reference(customer.id),
+      email: customer.email,
+      licenseId: reference(identity.licenseId),
+      subscriptionId: identity.subscriptionId ? reference(identity.subscriptionId) : undefined,
+      paymentId: identity.paymentId ? reference(identity.paymentId) : undefined,
+    };
+  }
   return {
+    readHostedPurchase,
     createCheckout,
     async findCheckout(_attemptId, _checkoutId, context) {
       return context?.customerId
-        ? link(context.customerId, context.choice)
+        ? link(context.choice, { customerId: context.customerId })
         : null;
     },
     fetchSnapshot,

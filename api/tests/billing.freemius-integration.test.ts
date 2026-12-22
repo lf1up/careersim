@@ -1,5 +1,5 @@
 import { buildTestApp, registerAndAuth } from "./helpers/build-test-app.js";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createPgliteClient } from "./helpers/db.js";
 import {
   freemiusConfig,
+  freemiusSettings,
   fsLicense,
   fsPayment,
   fsSubscription,
@@ -84,6 +85,10 @@ async function setup() {
     }
     if (url.pathname.endsWith("/tokens/checkout.json"))
       return Response.json({ token: "bound-user-token" }, { status: 201 });
+    if (url.pathname.endsWith("/users/10.json"))
+      return Response.json({ id: "10", email: "integration@test.local" });
+    if (url.pathname.endsWith("/licenses.json"))
+      return Response.json({ licenses: [{ ...fsLicense, secret_key: "receipt-license-key" }] });
     if (url.pathname.endsWith("/portal/login.json"))
       return Response.json({
         link: "https://customers.freemius.com/login?token=fixture",
@@ -144,6 +149,130 @@ async function setup() {
   };
 }
 const choice = { tier: "plus", interval: "month" } as const;
+const hostedReturnUrl = "https://api.careersim.test/v1/billing/freemius/return";
+function hostedReturnQuery() {
+  const query = "?user_id=10&plan_id=200&pricing_id=201&email=integration%40test.local&license_id=20&subscription_id=30&payment_id=40";
+  const signature = createHmac("sha256", freemiusSettings.FREEMIUS_SECRET_KEY)
+    .update(hostedReturnUrl + query)
+    .digest("hex");
+  return query + "&signature=" + signature;
+}
+
+it("opens and reuses a first hosted checkout with only the verified email", async () => {
+  const { db, billing, userId, state, config } = await setup();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  state.outage = true;
+  const first = await billing.startCheckout({ userId, choice });
+  const url = new URL(first.url);
+  expect(url.searchParams.get("user_email")).toBe("integration@test.local");
+  expect(url.searchParams.get("readonly_user")).toBe("true");
+  expect(url.searchParams.has("user_token")).toBe(false);
+  expect(await billing.startCheckout({ userId, choice })).toEqual(first);
+  expect(await db.select().from(billingCheckoutAttempts)).toHaveLength(1);
+  expect((await db.select().from(billingProviderCustomers))[0]?.customerId).toBeNull();
+});
+
+it("links the signed first purchase and reconciles a webhook that arrived first", async () => {
+  const { db, billing, userId, state, config } = await setup();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  await billing.startCheckout({ userId, choice });
+  await db.insert(billingWebhookInbox).values({
+    provider: "freemius", eventId: "sandbox:50", eventType: "payment.created",
+    customerId: "sandbox:10", licenseId: "sandbox:20", orderId: "sandbox:40",
+  });
+  state.paid = true;
+  expect((await billing.getAccount(userId)).tier).toBe("free");
+  await billing.activateFreemiusPurchase(userId, { redirectQuery: hostedReturnQuery() });
+  expect((await billing.getAccount(userId)).tier).toBe("plus");
+  expect((await db.select().from(billingWebhookInbox))[0]).toMatchObject({ userId, processedAt: expect.any(Date) });
+  await billing.activateFreemiusPurchase(userId, { redirectQuery: hostedReturnQuery() });
+  expect(await db.select().from(billingOrders)).toHaveLength(1);
+});
+
+it("reconciles a signed return for an already linked Freemius customer", async () => {
+  const { db, billing, userId, state, config } = await setup();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  await db.insert(billingProviderCustomers)
+    .values({ userId, provider: "freemius", customerId: "sandbox:10" });
+  const checkout = await billing.startCheckout({ userId, choice });
+  expect(new URL(checkout.url).searchParams.get("user_token")).toBe("bound-user-token");
+  state.paid = true;
+  await billing.activateFreemiusPurchase(userId, { redirectQuery: hostedReturnQuery() });
+  expect((await billing.getAccount(userId)).tier).toBe("plus");
+});
+
+it("resumes a paid checkout after local expiry and renewed email verification", async () => {
+  const { db, billing, userId, state, config } = await setup();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  await billing.startCheckout({ userId, choice });
+  state.paid = true;
+  vi.setSystemTime(new Date("2026-11-15T14:00:00Z"));
+  await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, userId));
+  await expect(billing.activateFreemiusPurchase(userId, { licenseKey: "wrong-key" }))
+    .rejects.toMatchObject({ code: "billing_activation_mismatch" });
+  expect((await billing.getAccount(userId)).tier).toBe("free");
+  await billing.activateFreemiusPurchase(userId, { licenseKey: "receipt-license-key" });
+  expect((await billing.getAccount(userId)).tier).toBe("plus");
+});
+
+it("rejects an altered or unpaid return before binding the buyer", async () => {
+  const { db, billing, userId, state, config } = await setup();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  await billing.startCheckout({ userId, choice });
+  await expect(billing.activateFreemiusPurchase(userId, { redirectQuery: hostedReturnQuery() }))
+    .rejects.toMatchObject({ code: "billing_activation_pending" });
+  state.paid = true;
+  await expect(billing.activateFreemiusPurchase(userId, { redirectQuery: hostedReturnQuery() + "&license_id=21" }))
+    .rejects.toMatchObject({ code: "billing_activation_mismatch" });
+  expect((await db.select().from(billingProviderCustomers))[0]?.customerId).toBeNull();
+});
+
+it("returns unauthenticated buyers to a clean profile URL for recovery", async () => {
+  const config = freemiusConfig();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  const harness = await buildTestApp({ billing: { config } });
+  try {
+    const returned = await harness.app.inject({
+      method: "GET", url: "/v1/billing/freemius/return" + hostedReturnQuery(),
+    });
+    expect(returned.statusCode).toBe(303);
+    expect(returned.headers["cache-control"]).toBe("no-store");
+    expect(returned.headers["referrer-policy"]).toBe("no-referrer");
+    const destination = new URL(String(returned.headers.location));
+    expect(destination.pathname).toBe("/profile");
+    expect(destination.search).toBe("?billingActivation=resume");
+    expect(destination.hash).toBe("#billing");
+  } finally {
+    await harness.close();
+  }
+});
+
+it("activates the first purchase through the authenticated hosted return route", async () => {
+  const { config, request, state } = await setup();
+  config.FREEMIUS_CHECKOUT_RETURN_URL = hostedReturnUrl;
+  vi.stubGlobal("fetch", request);
+  const harness = await buildTestApp({ billing: { config } });
+  try {
+    const { token, authHeader } = await registerAndAuth(harness.app, "integration@test.local");
+    const started = await harness.app.inject({
+      method: "POST", url: "/v1/billing/checkout", headers: authHeader, payload: choice,
+    });
+    expect(started.statusCode).toBe(200);
+    state.paid = true;
+    const returned = await harness.app.inject({
+      method: "GET", url: "/v1/billing/freemius/return" + hostedReturnQuery(),
+      headers: { cookie: `careersim_auth=${token}` },
+    });
+    expect(returned.statusCode).toBe(303);
+    expect(returned.headers.location).toMatch(/\/profile#billing$/);
+    const account = await harness.app.inject({
+      method: "GET", url: "/v1/billing/account", headers: authHeader,
+    });
+    expect(account.json()).toMatchObject({ tier: "plus", pendingCheckout: false });
+  } finally {
+    await harness.close();
+  }
+});
 function deferred() {
   let resolve = () => {};
   const promise = new Promise<void>((finish) => {

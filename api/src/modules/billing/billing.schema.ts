@@ -129,6 +129,7 @@ export const billingAccountSchema = entitlementSchema.extend({
     .object({ choice: billingChoiceSchema, effectiveAt: z.string() })
     .nullable(),
   pendingCheckout: z.boolean(),
+  freemiusActivationAvailable: z.boolean().optional(),
   confirmationPending: z.boolean(),
   usage: billingUsageSchema,
   planChangesAvailable: z.boolean(),

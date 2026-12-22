@@ -26,6 +26,7 @@ const usageMetric = z.object({ used: z.number().nonnegative(), limit: z.number()
 const accountSchema = z.object({
   tier, limits, proAccess: z.boolean(), reason: z.enum(['free', 'paid', 'grace', 'expired', 'revoked', 'disputed']), interval: interval.nullable(), paidThrough: date.nullable(), accessThrough: date.nullable(),
   status: z.string(), billingConflict: z.boolean().default(false), cancelAtPeriodEnd: z.boolean(), renews: z.boolean(), pendingChange: z.object({ choice, effectiveAt: date }).nullable(), pendingCheckout: z.boolean(), confirmationPending: z.boolean(),
+  freemiusActivationAvailable: z.boolean().optional(),
   usage: z.object({ sessions: usageMetric, chatMessages: usageMetric, customSimulations: usageMetric, customPersonas: usageMetric, voice: usageMetric }), planChangesAvailable: z.boolean(), contactUrl,
 });
 export type BillingChoice = z.infer<typeof choice>;
@@ -49,6 +50,9 @@ export async function getBillingAccount(): Promise<BillingAccount> {
 }
 export async function refreshBillingAccount(): Promise<BillingAccount> {
   return accountSchema.parse(await request<unknown>('/billing/refresh', { method: 'POST' }));
+}
+export async function resumeFreemiusActivation(licenseKey: string): Promise<BillingAccount> {
+  return accountSchema.parse(await request<unknown>('/billing/freemius/activate', { method: 'POST', body: { licenseKey } }));
 }
 export async function createBillingPortal(): Promise<{ url: string }> {
   return hostedDestination.parse(await request<unknown>('/billing/portal', { method: 'POST' }));

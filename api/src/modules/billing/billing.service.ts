@@ -6,6 +6,7 @@ import {
   billingCheckoutAttempts,
   billingCustomers,
   billingProviderCustomers,
+  users,
 } from "../../db/schema.js";
 import { HttpError } from "../../plugins/errors.js";
 import {
@@ -27,6 +28,7 @@ import {
 import {
   requireProvider,
   type BillingProviders,
+  type HostedPurchaseProof,
   type ProviderCheckout,
 } from "./provider.js";
 import {
@@ -39,6 +41,7 @@ import {
   FAILED_RENEWAL_GRACE_MS,
   subscriptionObligation,
 } from "./entitlements.js";
+import { activateFreemiusPurchase, hostedCheckoutEmail } from "./freemius-activation.js";
 
 const openStatuses = ["creating", "pending", "ambiguous"];
 const FREEMIUS_CHECKOUT_TTL_MS = 30 * 60 * 1000;
@@ -130,12 +133,19 @@ export function createBillingService({
       .where(
         and(
           eq(billingCheckoutAttempts.userId, userId),
-          inArray(billingCheckoutAttempts.status, openStatuses),
+          or(
+            inArray(billingCheckoutAttempts.status, openStatuses),
+            config.FREEMIUS_CHECKOUT_RETURN_URL
+              ? and(eq(billingCheckoutAttempts.provider, "freemius"),
+                  eq(billingCheckoutAttempts.status, "expired"),
+                  isNotNull(billingCheckoutAttempts.url))
+              : undefined,
+          ),
         ),
       );
     const pendingCheckout = attempts.some((attempt) => {
       const deadline = checkoutDeadline(attempt);
-      return !deadline || deadline > now();
+      return openStatuses.includes(attempt.status) && (!deadline || deadline > now());
     });
     return {
       ...entitlement,
@@ -174,6 +184,8 @@ export function createBillingService({
             }
           : null,
       pendingCheckout,
+      freemiusActivationAvailable: Boolean(config.FREEMIUS_CHECKOUT_RETURN_URL &&
+        attempts.some((attempt) => attempt.provider === "freemius" && hostedCheckoutEmail(attempt.url))),
       confirmationPending: pendingCheckout && entitlement.tier === "free",
       usage: readUsage
         ? await readUsage(userId, entitlement.limits)
@@ -336,6 +348,15 @@ export function createBillingService({
           );
         const provider = requireProvider(providers, attempt.provider);
         let checkout: ProviderCheckout | null = null;
+        const hostedEmail = attempt.provider === "freemius" && hostedCheckoutEmail(attempt.url);
+        if (hostedEmail && attempt.url) {
+          const [buyer] = await tx.select({
+            email: users.email, verifiedAt: users.emailVerifiedAt,
+          }).from(users).where(eq(users.id, userId));
+          if (!buyer?.verifiedAt || buyer.email.toLowerCase() !== hostedEmail)
+            throw conflict("billing_identity_mismatch", "Your billing email changed. Contact support before retrying.");
+          checkout = { kind: "link", id: null, url: attempt.url, expiresAt, state: "open" };
+        }
         if (!checkout) {
           // A committed intent survives network failure or process death. Never
           // repeat create blindly when the provider's outcome is unknown.
@@ -718,6 +739,8 @@ export function createBillingService({
   return {
     getAccount,
     startCheckout,
+    activateFreemiusPurchase: (userId: string, proof: HostedPurchaseProof) =>
+      activateFreemiusPurchase({ db, config, catalog, providers, syncCustomer, now }, userId, proof),
     refresh,
     portal,
     scheduleChange,

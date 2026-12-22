@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ApiError } from '@/lib/api';
 import { isPricingEnabled } from '@/lib/pricing';
-import { getBillingAccount, refreshBillingAccount, createBillingPortal, scheduleBillingChange, getProAccess, fetchPlanCatalog, money, windowLabel, type BillingAccount, type BillingChoice, type PlanCatalogResponse } from '@/lib/billing';
+import { getBillingAccount, refreshBillingAccount, createBillingPortal, scheduleBillingChange, getProAccess, fetchPlanCatalog, money, windowLabel, resumeFreemiusActivation, type BillingAccount, type BillingChoice, type PlanCatalogResponse } from '@/lib/billing';
 import { RetroCard } from '@/components/ui/RetroCard';
 import { RetroAlert } from '@/components/ui/RetroBadge';
 import { Button } from '@/components/ui/Button';
+import { RetroInput } from '@/components/ui/RetroInput';
 
 const proBenefits = ['Guidance and support from the development team', 'Chat directly with the developers', "Help decide the project's future together", 'Early access to upcoming features, including MCP and API access'];
 function dateLabel(value: string): string {
@@ -34,6 +35,8 @@ export function BillingPanel() {
   const [busy, setBusy] = useState(false);
   const [nextChoice, setNextChoice] = useState<BillingChoice>({ tier: 'plus', interval: 'month' });
   const [notice, setNotice] = useState<string | null>(null);
+  const [showActivation, setShowActivation] = useState(false);
+  const [licenseKey, setLicenseKey] = useState('');
   const attempts = useRef(0);
   const mounted = useRef(true);
   const currentTier = useRef<BillingAccount['tier'] | null>(null);
@@ -65,12 +68,32 @@ export function BillingPanel() {
     mounted.current = true;
     void getBillingAccount().then(result => {
       if (!mounted.current) return;
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('billingActivation') === 'resume') setShowActivation(true);
       setNextChoice({ tier: result.tier === 'pro' ? 'pro' : 'plus', interval: result.interval ?? 'month' });
       return accept(result);
     }).catch(handleFailure);
     void fetchPlanCatalog().then(value => { if (mounted.current) setCatalog(value); }).catch(() => {});
     return () => { mounted.current = false; };
   }, [accept, handleFailure]);
+
+  async function activate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await accept(await resumeFreemiusActivation(licenseKey.trim()));
+      setLicenseKey('');
+      setShowActivation(false);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('billingActivation');
+      window.history.replaceState(window.history.state, '', url.href);
+    } catch (failure) {
+      handleFailure(failure);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -149,9 +172,18 @@ export function BillingPanel() {
         </section>
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" disabled={busy} onClick={() => { attempts.current = 0; void refresh(); }}>Refresh billing</Button>
+          {account.freemiusActivationAvailable && account.tier === 'free' && !showActivation &&
+            <Button variant="outline" onClick={() => setShowActivation(true)}>Resume activation</Button>}
           {(account.interval || account.paidThrough) && <Button disabled={busy || account.billingConflict} onClick={portal}>Manage payments and cancellation</Button>}
           {isPricingEnabled() && !account.billingConflict && <Link className="retro-btn-base inline-flex px-4 py-2 bg-retro-accent dark:bg-retro-accent-dark text-black" href="/pricing">{account.tier === 'free' ? 'Explore Plus' : 'Compare plans'}</Link>}
         </div>
+        {account.freemiusActivationAvailable && account.tier === 'free' && showActivation &&
+          <form onSubmit={activate} className="space-y-2">
+            <RetroInput label="License key from your Freemius receipt"
+              type="password" autoComplete="off" required maxLength={256} containerClassName="max-w-md"
+              value={licenseKey} onChange={event => setLicenseKey(event.target.value)} />
+            <Button type="submit" disabled={busy || !licenseKey.trim()}>Activate purchase</Button>
+          </form>}
         {!account.billingConflict && account.interval && (account.planChangesAvailable && catalog ? <section aria-label="Change plan" className="space-y-3">
           <h3 className="font-semibold">Next renewal</h3>
           <label className="block text-sm">Next plan<select className="block w-full p-2 border-2 border-black bg-white text-black" value={nextChoice.tier} onChange={event => setNextChoice({ ...nextChoice, tier: event.target.value === 'pro' ? 'pro' : 'plus' })}>{catalog.plans.filter(plan => plan.tier !== 'free').map(plan => <option key={plan.tier} value={plan.tier} disabled={plan.availability !== 'available'}>{plan.name}{plan.availability !== 'available' ? ' (unavailable)' : ''}</option>)}</select></label>
