@@ -86,6 +86,9 @@ jobs:
       # - CVE-2026-45833 (post-auth RCE via update_collection)
       # - CVE-2026-45830 (cross-tenant IDOR)
       # - CVE-2026-45831 (RBAC ignores resource context)
+      # Pillow CVE-2026-137940 (ImageMath SIGFPE on INT32_MIN / -1) is
+      # advertised as fixed in 13.1.0, but that version is not on PyPI yet
+      # (13.0.0 is latest). Transitive via Gradio. Revisit when 13.1.0 ships.
       # The export is already a hashed lock. pip would re-resolve it and reject
       # pillow==13.0.0 because Gradio still requires pillow<13.
       - name: Audit dependencies
@@ -94,7 +97,8 @@ jobs:
             --ignore-vuln PYSEC-2026-311 \
             --ignore-vuln CVE-2026-45830 \
             --ignore-vuln CVE-2026-45831 \
-            --ignore-vuln CVE-2026-45833
+            --ignore-vuln CVE-2026-45833 \
+            --ignore-vuln CVE-2026-137940
 
   secrets:
     name: Secret scan (gitleaks)
