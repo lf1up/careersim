@@ -30,3 +30,6 @@ overrides:
   # GHSA-wp8c-jm64-5g84 / CVE-2026-133245: parse5 DoS via consecutive low surrogates.
   # Transitive via isomorphic-dompurify > jsdom. 8.0.1 is still inside jsdom 29.x.
   parse5@>=7.0.0 <8.1.1: '>=8.1.1 <9.0.0'
+  # GHSA-6746-99mh-37fc: axios fetch-adapter signal cleanup DoS.
+  # @tryghost/content-api 1.12.13 pins axios 1.20.0 exactly.
+  axios@>=1.7.6 <1.21.0: '>=1.21.0 <2.0.0'
