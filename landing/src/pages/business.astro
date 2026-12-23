@@ -11,6 +11,7 @@ const linkedinUrl = import.meta.env.LANDING_LINKEDIN_URL?.trim() || '';
 const appUrl = import.meta.env.LANDING_APP_URL ?? 'https://careersim.local/register';
 const simulationsUrl = import.meta.env.LANDING_SIMULATIONS_URL ?? 'https://careersim.local/simulations';
 const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
+const minMessageLength = 20;
 const analyticsProps = landingAnalyticsProps();
 
 const pageUrl = `${siteUrl}/business`;
@@ -568,18 +569,21 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
               </label>
             </div>
 
-            <label class="form-field">
-              <span class="form-label">What are you trying to achieve?</span>
+            <div class="form-field">
+              <label class="form-label" for="business-contact-message">What are you trying to achieve?</label>
               <textarea
+                id="business-contact-message"
                 class="form-input form-textarea"
                 name="message"
                 rows="5"
                 required
-                minlength="20"
+                minlength={minMessageLength}
                 maxlength="4000"
+                aria-describedby="business-contact-message-hint"
                 placeholder="Team size, the conversations you want to rehearse, current tooling, timeline…"
               ></textarea>
-            </label>
+              <p id="business-contact-message-hint" class="form-status" role="status">At least {minMessageLength} characters.</p>
+            </div>
 
             <!-- Honeypot: invisible to humans, irresistible to bots -->
             <div class="form-hp" aria-hidden="true">
@@ -748,6 +752,27 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
         const status = form.querySelector('[data-form-status]');
         const success = document.querySelector('[data-contact-success]');
         const submitBtn = form.querySelector('button[type="submit"]');
+        const message = form.querySelector('#business-contact-message');
+        const messageHint = form.querySelector('#business-contact-message-hint');
+        const minimumHint = messageHint.textContent;
+
+        const validateMessage = () => {
+          const tooShort = message.value.trim().length < message.minLength;
+          const error = tooShort ? `Enter at least ${message.minLength} characters.` : '';
+          message.setCustomValidity(error);
+          if (tooShort) {
+            message.setAttribute('aria-invalid', 'true');
+          } else {
+            message.removeAttribute('aria-invalid');
+          }
+          const hint = error || minimumHint;
+          if (messageHint.textContent !== hint) messageHint.textContent = hint;
+          messageHint.dataset.kind = tooShort ? 'error' : '';
+        };
+
+        message.addEventListener('input', () => {
+          if (message.hasAttribute('aria-invalid')) validateMessage();
+        });
 
         const setStatus = (message, kind) => {
           if (!status) return;
@@ -757,6 +782,7 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
 
         form.addEventListener('submit', async (event) => {
           event.preventDefault();
+          validateMessage();
           if (!form.reportValidity()) return;
 
           setStatus('', '');

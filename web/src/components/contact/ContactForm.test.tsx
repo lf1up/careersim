@@ -9,6 +9,7 @@ it.each(['higher-limits', 'pro'] as const)('sends a %s personal contact without 
   render(<ContactForm reason={reason} />);
   expect(screen.getByLabelText('Reason')).toHaveValue(reason);
   expect(screen.getByRole('textbox', { name: /Company/ })).not.toBeRequired();
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAccessibleDescription('At least 20 characters.');
   expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@example.com' } });
