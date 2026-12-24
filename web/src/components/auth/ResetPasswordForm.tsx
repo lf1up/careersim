@@ -1,8 +1,10 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from '@/components/layout/LocalizedLink';
+import { useSearchParams } from 'next/navigation';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +14,8 @@ import { RetroInput } from '@/components/ui/RetroInput';
 import { RetroAlert } from '@/components/ui/RetroBadge';
 
 export const ResetPasswordForm: React.FC = () => {
-  const router = useRouter();
+  const t = useTranslate();
+  const router = useLocalizedRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') ?? '';
 
@@ -30,11 +33,11 @@ export const ResetPasswordForm: React.FC = () => {
     setError(null);
 
     if (password !== confirmPassword) {
-      setPasswordError('Passwords do not match');
+      setPasswordError(t("Passwords do not match"));
       return;
     }
     if (password.length < 8) {
-      setPasswordError('Password must be at least 8 characters');
+      setPasswordError(t("Password must be at least 8 characters"));
       return;
     }
     setPasswordError(null);
@@ -44,7 +47,7 @@ export const ResetPasswordForm: React.FC = () => {
       await resetPassword(token, password);
       router.push('/dashboard');
     } catch (err) {
-      setError(err ?? new Error('Could not reset password'));
+      setError(err ?? new Error(t("Could not reset password")));
     } finally {
       setSubmitting(false);
     }
@@ -56,24 +59,24 @@ export const ResetPasswordForm: React.FC = () => {
         <div className="w-full max-w-md">
           <RetroCard
             title={
-              <span className="font-retro tracking-wider2">LINK INVALID</span>
+              <span className="font-retro tracking-wider2">{t("LINK INVALID")}</span>
             }
             subtitle={
               <span className="text-secondary-600 dark:text-secondary-400">
-                This reset link is missing or malformed.
+                {t("This reset link is missing or malformed.")}
               </span>
             }
           >
-            <RetroAlert tone="error" title="Missing token">
-              Try requesting a fresh reset email from the forgot-password page.
+            <RetroAlert tone="error" title={t("Missing token")}>
+              {t("Try requesting a fresh reset email from the forgot-password page.")}
             </RetroAlert>
             <div className="flex gap-3 mt-4">
               <Link href="/forgot-password" className="flex-1">
-                <Button className="w-full">Request new link</Button>
+                <Button className="w-full">{t("Request new link")}</Button>
               </Link>
               <Link href="/login" className="flex-1">
                 <Button variant="outline" className="w-full">
-                  Back to sign in
+                  {t("Back to sign in")}
                 </Button>
               </Link>
             </div>
@@ -87,17 +90,16 @@ export const ResetPasswordForm: React.FC = () => {
     <div className="min-h-full flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <RetroCard
-          title={<span className="font-retro tracking-wider2">SET A NEW PASSWORD</span>}
+          title={<span className="font-retro tracking-wider2">{t("SET A NEW PASSWORD")}</span>}
           subtitle={
             <span className="text-secondary-600 dark:text-secondary-400">
-              Choose a new password to finish the reset. You&apos;ll be signed
-              in automatically.
+              {t("Choose a new password to finish the reset. You'll be signed in automatically.")}
             </span>
           }
         >
           <form className="space-y-4" onSubmit={handleSubmit}>
             <RetroInput
-              label="New password"
+              label={t("New password")}
               name="password"
               type="password"
               autoComplete="new-password"
@@ -111,7 +113,7 @@ export const ResetPasswordForm: React.FC = () => {
               hint="Minimum 8 characters"
             />
             <RetroInput
-              label="Confirm new password"
+              label={t("Confirm new password")}
               name="confirmPassword"
               type="password"
               autoComplete="new-password"
@@ -125,10 +127,10 @@ export const ResetPasswordForm: React.FC = () => {
               error={passwordError || undefined}
             />
 
-            <FormErrorAlert error={error} fallbackTitle="Couldn't reset password" />
+            <FormErrorAlert error={error} fallbackTitle={t("Couldn't reset password")} />
 
             <Button type="submit" className="w-full" isLoading={submitting}>
-              Update password
+              {t("Update password")}
             </Button>
           </form>
         </RetroCard>

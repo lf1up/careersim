@@ -1,7 +1,8 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/layout/LocalizedLink';
 import { getBillingAccount } from '@/lib/billing';
 import { isPricingEnabled } from '@/lib/pricing';
 import { RetroAlert } from '@/components/ui/RetroBadge';
@@ -19,6 +20,7 @@ function quotaPayload(error: unknown): QuotaPayload | null {
   return { tier, message: 'message' in payload && typeof payload.message === 'string' ? payload.message : undefined, resetsAt: typeof resetAt === 'string' && Number.isFinite(Date.parse(resetAt)) ? resetAt : undefined };
 }
 export function QuotaNotice({ error }: { error: unknown }) {
+  const t = useTranslate();
   const payload = quotaPayload(error);
   const [verifiedTier, setVerifiedTier] = useState<'free' | 'plus' | 'pro' | null>(null);
   const needsTier = payload !== null && !payload.tier;
@@ -30,12 +32,12 @@ export function QuotaNotice({ error }: { error: unknown }) {
   if (!payload) return null;
   const tier = payload.tier ?? verifiedTier;
   const pricingEnabled = isPricingEnabled();
-  return <RetroAlert tone="warning" title="Practice allowance reached">
+  return <RetroAlert tone="warning" title={t("Practice allowance reached")}>
     <div className="space-y-2 text-sm">
       <p>{payload.message ?? 'Your current practice allowance has been reached.'}</p>
-      {payload.resetsAt && <p>Resets {new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(payload.resetsAt))} UTC.</p>}
-      {tier === 'free' && <p>{pricingEnabled ? <><Link href="/pricing?tier=plus" className="font-semibold underline">Explore Plus</Link> for higher allowances, or wait for timed usage to reset.</> : 'Wait for timed usage to reset.'} Delete saved custom items to free inventory slots.</p>}
-      {(tier !== 'free' || !pricingEnabled) && <p><Link href="/contact?reason=higher-limits" className="font-semibold underline">Need higher limits? Contact us to discuss your needs.</Link></p>}
+      {payload.resetsAt && <p>{t("Resets")} {new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(payload.resetsAt))} UTC.</p>}
+      {tier === 'free' && <p>{pricingEnabled ? <><Link href="/pricing?tier=plus" className="font-semibold underline">{t("Explore Plus")}</Link> for higher allowances, or wait for timed usage to reset.</> : t("Wait for timed usage to reset.")} {t("Delete saved custom items to free inventory slots.")}</p>}
+      {(tier !== 'free' || !pricingEnabled) && <p><Link href="/contact?reason=higher-limits" className="font-semibold underline">{t("Need higher limits? Contact us to discuss your needs.")}</Link></p>}
     </div>
   </RetroAlert>;
 }

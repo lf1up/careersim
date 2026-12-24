@@ -1,3 +1,6 @@
+'use client';
+
+import { useTranslate } from '@/contexts/LocaleContext';
 import React from 'react';
 
 import { PersonaAvatar } from '@/components/ui/PersonaAvatar';
@@ -28,11 +31,12 @@ export const TypingIndicator: React.FC<TypingIndicatorProps> = ({
   persona,
   showLabel,
 }) => {
+  const t = useTranslate();
   return (
     <div
       className="flex items-start gap-2 justify-start"
       aria-live="polite"
-      aria-label="Assistant is typing"
+      aria-label={t("Assistant is typing")}
     >
       {persona ? (
         <PersonaAvatar

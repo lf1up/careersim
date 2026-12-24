@@ -1,3 +1,4 @@
+import { localeSearch, type SiteLocale } from './locales';
 import type {
   AnalyticsOverview,
   AuthResponse,
@@ -168,8 +169,10 @@ export const apiClient = {
     email: string,
     password?: string,
     altcha?: string,
+    locale?: SiteLocale,
   ): Promise<PendingRegistration> {
     const base: Record<string, string> = { email };
+    if (locale === 'ru') base.locale = locale;
     if (password) base.password = password;
     if (altcha) base.altcha = altcha;
     return request<PendingRegistration>('/auth/register', {
@@ -183,10 +186,10 @@ export const apiClient = {
   // take an ALTCHA payload. The per-mailbox rate limit (3/hour) is the
   // abuse cap, and the pending record it resends against can only be
   // created by `/auth/register`, which *is* captcha-gated.
-  async resendVerification(email: string): Promise<void> {
+  async resendVerification(email: string, locale?: SiteLocale): Promise<void> {
     await request<{ ok: true }>('/auth/resend-verification', {
       method: 'POST',
-      body: { email },
+      body: { email, ...(locale === 'ru' && { locale }) },
     });
   },
 
@@ -210,10 +213,10 @@ export const apiClient = {
   },
 
   /** Ask the backend to email a single-use magic-link sign-in URL. */
-  async requestEmailLink(email: string, altcha?: string): Promise<void> {
+  async requestEmailLink(email: string, altcha?: string, locale?: SiteLocale): Promise<void> {
     await request<{ ok: true }>('/auth/login/email-link', {
       method: 'POST',
-      body: altcha ? { email, altcha } : { email },
+      body: { email, ...(altcha && { altcha }), ...(locale === 'ru' && { locale }) },
     });
   },
 
@@ -225,10 +228,10 @@ export const apiClient = {
     });
   },
 
-  async forgotPassword(email: string, altcha?: string): Promise<void> {
+  async forgotPassword(email: string, altcha?: string, locale?: SiteLocale): Promise<void> {
     await request<{ ok: true }>('/auth/forgot-password', {
       method: 'POST',
-      body: altcha ? { email, altcha } : { email },
+      body: { email, ...(altcha && { altcha }), ...(locale === 'ru' && { locale }) },
     });
   },
 
@@ -259,10 +262,11 @@ export const apiClient = {
   async requestEmailChange(
     newEmail: string,
     currentPassword?: string,
+    locale?: SiteLocale,
   ): Promise<void> {
     await request<{ ok: true }>('/auth/me/email-change', {
       method: 'POST',
-      body: currentPassword ? { newEmail, currentPassword } : { newEmail },
+      body: { newEmail, ...(currentPassword && { currentPassword }), ...(locale === 'ru' && { locale }) },
     });
   },
 
@@ -281,14 +285,14 @@ export const apiClient = {
   },
 
   // ---------- simulations ----------
-  async listSimulations(): Promise<Simulation[]> {
-    const res = await request<{ simulations: Simulation[] }>('/simulations');
+  async listSimulations(locale: SiteLocale = 'en'): Promise<Simulation[]> {
+    const res = await request<{ simulations: Simulation[] }>(`/simulations${localeSearch(locale)}`);
     return res.simulations;
   },
 
-  async getSimulation(slug: string): Promise<SimulationDetail> {
+  async getSimulation(slug: string, locale: SiteLocale = 'en'): Promise<SimulationDetail> {
     return request<SimulationDetail>(
-      `/simulations/${encodeURIComponent(slug)}`,
+      `/simulations/${encodeURIComponent(slug)}${localeSearch(locale)}`,
     );
   },
 
@@ -310,10 +314,10 @@ export const apiClient = {
   },
 
   // ---------- sessions ----------
-  async createSession(simulationSlug: string): Promise<SessionDetail> {
+  async createSession(simulationSlug: string, practiceLocale?: SiteLocale): Promise<SessionDetail> {
     return request<SessionDetail>('/sessions', {
       method: 'POST',
-      body: { simulation_slug: simulationSlug },
+      body: { simulation_slug: simulationSlug, ...(practiceLocale && { practice_locale: practiceLocale }) },
     });
   },
 

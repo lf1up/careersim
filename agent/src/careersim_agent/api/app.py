@@ -20,6 +20,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from ..locales import PracticeLocale
 from .. import __version__
 from ..config import get_settings
 from ..services.conversation_service import (
@@ -104,6 +105,7 @@ class InitRequest(BaseModel):
     """Initialise a new conversation. The backend supplies the session_id."""
     simulation_slug: str
     session_id: Optional[str] = None
+    practice_locale: PracticeLocale | None = None
 
 
 class TurnRequest(BaseModel):
@@ -345,18 +347,18 @@ def create_api_app() -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     @app.get("/simulations", response_model=SimulationsResponse)
-    async def list_simulations():
+    async def list_simulations(locale: PracticeLocale = "en"):
         svc = get_conversation_service()
         return SimulationsResponse(
-            simulations=[SimulationItem(**s) for s in svc.list_simulations()],
+            simulations=[SimulationItem(**s) for s in svc.list_simulations(locale)],
         )
 
     @app.get("/simulations/{slug}", response_model=SimulationDetail)
-    async def get_simulation(slug: str):
+    async def get_simulation(slug: str, locale: PracticeLocale = "en"):
         """Return the full user-facing detail for a single simulation."""
         svc = get_conversation_service()
         try:
-            return SimulationDetail(**svc.get_simulation(slug))
+            return SimulationDetail(**svc.get_simulation(slug, locale))
         except ValueError as e:
             raise HTTPException(status_code=404, detail=str(e))
 
@@ -398,6 +400,7 @@ def create_api_app() -> FastAPI:
             state = svc.init_session(
                 simulation_slug=req.simulation_slug,
                 session_id=req.session_id,
+                practice_locale=req.practice_locale,
             )
             # `create_initial_state` already resolved "sometimes" into a
             # concrete start decision and stored it on the state.
@@ -475,6 +478,7 @@ def create_api_app() -> FastAPI:
             state = svc.init_session(
                 simulation_slug=req.simulation_slug,
                 session_id=req.session_id,
+                practice_locale=req.practice_locale,
             )
             # See `create_initial_state`: "sometimes" is resolved once at
             # init and surfaced as `proactive_trigger == "start"`.

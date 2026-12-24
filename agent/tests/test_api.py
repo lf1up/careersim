@@ -44,6 +44,19 @@ class TestSimulations:
         assert "simulations" in data
         assert len(data["simulations"]) >= 7
 
+    def test_russian_catalog_and_locale_validation(self, client):
+        url = "/simulations/behavioral-interview-brenda"
+        english = client.get(url).json()
+        russian = client.get(url, params={"locale": "ru"}).json()
+        assert russian["slug"] == english["slug"]
+        assert russian["title"] == "Поведенческое интервью"
+        assert [g["goal_number"] for g in russian["conversation_goals"]] == [
+            g["goal_number"] for g in english["conversation_goals"]
+        ]
+        listing = client.get("/simulations", params={"locale": "ru"}).json()["simulations"]
+        assert next(sim for sim in listing if sim["slug"] == russian["slug"])["title"] == russian["title"]
+        assert client.get(url, params={"locale": "invalid"}).status_code == 422
+
     def test_simulation_fields(self, client):
         resp = client.get("/simulations")
         sim = resp.json()["simulations"][0]
@@ -330,6 +343,23 @@ class TestStatelessness:
         })
         assert resp.status_code == 200, resp.text
         return resp.json()
+
+    def test_russian_state_survives_an_agent_turn(self, stateless_client):
+        init = stateless_client.post("/conversation/init", json={
+            "simulation_slug": self.SLUG,
+            "practice_locale": "ru",
+        })
+        assert init.status_code == 200
+        state = init.json()["state"]
+        assert state["practice_locale"] == "ru"
+        assert state["simulation"]["title"] == "Поведенческое интервью"
+        response = stateless_client.post("/conversation/turn", json={
+            "state": state,
+            "user_message": "Здравствуйте!",
+        })
+        assert response.status_code == 200
+        assert response.json()["state"]["practice_locale"] == "ru"
+        assert response.json()["messages"][-2]["content"] == "Здравствуйте!"
 
     def test_init_then_turn_round_trips_history(self, stateless_client):
         """State returned from /init must be accepted by /turn and produce a

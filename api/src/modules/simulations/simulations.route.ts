@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { AgentClient } from '../../agent/client.js';
+import { practiceLocaleSchema } from '../../agent/locales.js';
 import { AgentRequestError } from '../../agent/client.js';
 import { providerForSlug, type SimulationProvider } from '../../extensions/sdk.js';
 
@@ -73,6 +74,8 @@ const simulationDetailSchema = z.object({
   conversation_goals: z.array(simulationGoalSchema).default([]),
 });
 
+const localeQuery = z.object({ locale: practiceLocaleSchema.optional() });
+
 const errorResponseSchema = z.object({
   error: z.string(),
   message: z.string(),
@@ -90,12 +93,13 @@ export const simulationsRoutes: FastifyPluginAsyncZod<SimulationsRouteOptions> =
     {
       schema: {
         tags: ['simulations'],
+        querystring: localeQuery,
         summary: 'List available simulations (proxied from the agent)',
         response: { 200: simulationsResponseSchema },
       },
     },
-    async () => {
-      return opts.agent.listSimulations();
+    async (req) => {
+      return opts.agent.listSimulations(req.query.locale);
     },
   );
 
@@ -104,6 +108,7 @@ export const simulationsRoutes: FastifyPluginAsyncZod<SimulationsRouteOptions> =
     {
       schema: {
         tags: ['simulations'],
+        querystring: localeQuery,
         summary: 'Fetch full detail for a single simulation (proxied from the agent)',
         params: z.object({ slug: z.string().min(1) }),
         response: {
@@ -139,7 +144,7 @@ export const simulationsRoutes: FastifyPluginAsyncZod<SimulationsRouteOptions> =
         return detail;
       }
       try {
-        return await opts.agent.getSimulation(slug);
+        return await opts.agent.getSimulation(slug, req.query.locale);
       } catch (err) {
         if (err instanceof AgentRequestError && err.status === 404) {
           return reply.code(404).send({

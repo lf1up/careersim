@@ -14,6 +14,7 @@
 export const LANDING_PROXY_EXACT_PATHS = [
   '/',
   '/business',
+  '/ru',
   '/privacy',
   '/terms',
   '/security',

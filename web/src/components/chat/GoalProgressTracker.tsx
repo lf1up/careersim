@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useState } from 'react';
 import clsx from 'clsx';
 
@@ -141,6 +142,7 @@ interface GoalHoverCardProps {
 }
 
 const GoalHoverCard: React.FC<GoalHoverCardProps> = ({ id, goal }) => {
+  const t = useTranslate();
   const style = statusStyles[goal.status];
   return (
     <div
@@ -170,11 +172,11 @@ const GoalHoverCard: React.FC<GoalHoverCardProps> = ({ id, goal }) => {
           )}
         >
           <span aria-hidden>{style.icon}</span>
-          {style.label}
+          {t(style.label)}
         </span>
         {goal.isOptional && (
           <span className="inline-flex items-center px-2 py-0.5 border-2 border-dashed border-black dark:border-retro-ink-dark text-[10px] font-semibold uppercase tracking-wider2 text-secondary-700 dark:text-secondary-300">
-            Optional
+            {t("Optional")}
           </span>
         )}
       </div>
@@ -188,7 +190,7 @@ const GoalHoverCard: React.FC<GoalHoverCardProps> = ({ id, goal }) => {
       {goal.keyBehaviors.length > 0 && (
         <div className="mb-2">
           <p className="text-[10px] font-semibold tracking-wider2 uppercase text-secondary-600 dark:text-secondary-400 mb-1">
-            Key behaviors
+            {t("Key behaviors")}
           </p>
           <ul className="list-disc pl-4 space-y-0.5 text-xs text-retro-ink dark:text-retro-ink-dark">
             {goal.keyBehaviors.map((item, idx) => (
@@ -201,7 +203,7 @@ const GoalHoverCard: React.FC<GoalHoverCardProps> = ({ id, goal }) => {
       {goal.successIndicators.length > 0 && (
         <div>
           <p className="text-[10px] font-semibold tracking-wider2 uppercase text-secondary-600 dark:text-secondary-400 mb-1">
-            Success indicators
+            {t("Success indicators")}
           </p>
           <ul className="list-disc pl-4 space-y-0.5 text-xs text-retro-ink dark:text-retro-ink-dark">
             {goal.successIndicators.map((item, idx) => (
@@ -215,7 +217,7 @@ const GoalHoverCard: React.FC<GoalHoverCardProps> = ({ id, goal }) => {
         goal.keyBehaviors.length === 0 &&
         goal.successIndicators.length === 0 && (
           <p className="text-xs italic text-secondary-600 dark:text-secondary-400">
-            No additional guidance provided for this goal.
+            {t("No additional guidance provided for this goal.")}
           </p>
         )}
     </div>
@@ -239,6 +241,7 @@ export const GoalProgressSummary: React.FC<GoalProgressSummaryProps> = ({
   className,
   align = 'end',
 }) => {
+  const t = useTranslate();
   const resolved = resolveGoals(progress, goals);
   if (resolved.length === 0) return null;
   const { denominator, achieved, pct, optionalCount } = computeStats(resolved);
@@ -255,8 +258,8 @@ export const GoalProgressSummary: React.FC<GoalProgressSummaryProps> = ({
       )}
     >
       <span className="text-[10px] lg:text-sm font-semibold tracking-wider2 uppercase text-secondary-600 dark:text-secondary-400 shrink-0">
-        <span className="lg:hidden">Goals</span>
-        <span className="hidden lg:inline">Goals achieved</span>
+        <span className="lg:hidden">{t("Goals")}</span>
+        <span className="hidden lg:inline">{t("Goals achieved")}</span>
       </span>
       <div className="flex items-center gap-1.5 lg:gap-3">
         <div
@@ -300,8 +303,10 @@ export const GoalProgressChips: React.FC<GoalProgressChipsProps> = ({
   progress,
   goals,
   className,
-  emptyMessage = 'This simulation has no tracked goals.',
+  emptyMessage: suppliedText,
 }) => {
+  const t = useTranslate();
+  const emptyMessage = suppliedText ?? t("This simulation has no tracked goals.");
   const resolved = resolveGoals(progress, goals);
   // Track which chip's popover is open. We use a single state slot rather
   // than one per chip because at most one popover can be visible at a time.
@@ -346,7 +351,7 @@ export const GoalProgressChips: React.FC<GoalProgressChipsProps> = ({
                 g.isOptional && 'border-dashed',
               )}
             >
-              <span aria-label={style.label} className="leading-none">
+              <span aria-label={t(style.label)} className="leading-none">
                 {style.icon}
               </span>
               <span className="font-monoRetro opacity-70">

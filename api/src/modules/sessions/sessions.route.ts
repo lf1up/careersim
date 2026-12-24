@@ -68,7 +68,7 @@ export const sessionsRoutes: FastifyPluginAsyncZod<SessionsRouteOptions> = async
       },
     },
     async (request, reply) => {
-      const detail = await service.create(request.user.sub, request.body.simulation_slug);
+      const detail = await service.create(request.user.sub, request.body.simulation_slug, request.body.practice_locale);
       reply.code(201);
       return detail;
     },

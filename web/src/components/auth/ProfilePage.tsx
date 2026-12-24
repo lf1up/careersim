@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useState } from 'react';
 import { format } from 'date-fns';
 
@@ -30,47 +31,48 @@ export const ProfilePage: React.FC = () => {
 // Account summary
 
 const AccountSummaryCard: React.FC = () => {
+  const t = useTranslate();
   const { user } = useAuth();
   if (!user) return null;
 
   return (
     <RetroCard
-      title={<span className="font-retro tracking-wider2">ACCOUNT</span>}
+      title={<span className="font-retro tracking-wider2">{t("ACCOUNT")}</span>}
       subtitle={
         <span className="text-secondary-600 dark:text-secondary-400">
-          Your account identity and status.
+          {t("Your account identity and status.")}
         </span>
       }
     >
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-6 text-sm">
         <div>
-          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">Email</dt>
+          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">{t("Email")}</dt>
           <dd className="font-monoRetro text-retro-ink dark:text-retro-ink-dark">
             {user.email}
           </dd>
         </div>
         <div>
-          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">Status</dt>
+          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">{t("Status")}</dt>
           <dd>
             {user.email_verified_at ? (
-              <RetroBadge color="green">Verified</RetroBadge>
+              <RetroBadge color="green">{t("Verified")}</RetroBadge>
             ) : (
-              <RetroBadge color="yellow">Unverified</RetroBadge>
+              <RetroBadge color="yellow">{t("Unverified")}</RetroBadge>
             )}
           </dd>
         </div>
         <div>
-          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">Password</dt>
+          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">{t("Password")}</dt>
           <dd>
             {user.has_password ? (
-              <RetroBadge color="cyan">Set</RetroBadge>
+              <RetroBadge color="cyan">{t("Set")}</RetroBadge>
             ) : (
-              <RetroBadge color="orange">Not set</RetroBadge>
+              <RetroBadge color="orange">{t("Not set")}</RetroBadge>
             )}
           </dd>
         </div>
         <div>
-          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">Member since</dt>
+          <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">{t("Member since")}</dt>
           <dd className="font-monoRetro text-retro-ink dark:text-retro-ink-dark">
             {format(new Date(user.created_at), 'MMM d, yyyy')}
           </dd>
@@ -88,6 +90,7 @@ type EmailStep =
   | { kind: 'verify'; newEmail: string };
 
 const ChangeEmailCard: React.FC = () => {
+  const t = useTranslate();
   const { user, requestEmailChange, confirmEmailChange } = useAuth();
   const [step, setStep] = useState<EmailStep>({ kind: 'form' });
 
@@ -109,11 +112,11 @@ const ChangeEmailCard: React.FC = () => {
     setError(null);
     setSuccess(null);
     if (newEmail.trim().toLowerCase() === user.email.toLowerCase()) {
-      setError(new Error('That is already your email.'));
+      setError(new Error(t("That is already your email.")));
       return;
     }
     if (user.has_password && !currentPassword) {
-      setError(new Error('Enter your current password to authorize this change.'));
+      setError(new Error(t("Enter your current password to authorize this change.")));
       return;
     }
     setSubmitting(true);
@@ -125,7 +128,7 @@ const ChangeEmailCard: React.FC = () => {
       setStep({ kind: 'verify', newEmail: newEmail.trim() });
       setCurrentPassword('');
     } catch (err) {
-      setError(err ?? new Error('Could not start email change.'));
+      setError(err ?? new Error(t("Could not start email change.")));
     } finally {
       setSubmitting(false);
     }
@@ -134,7 +137,7 @@ const ChangeEmailCard: React.FC = () => {
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (code.length !== 6) {
-      setConfirmError(new Error('Enter the 6-digit code we emailed you.'));
+      setConfirmError(new Error(t("Enter the 6-digit code we emailed you.")));
       return;
     }
     setConfirmSubmitting(true);
@@ -144,9 +147,9 @@ const ChangeEmailCard: React.FC = () => {
       setStep({ kind: 'form' });
       setNewEmail('');
       setCode('');
-      setSuccess('Email updated.');
+      setSuccess(t("Email updated."));
     } catch (err) {
-      setConfirmError(err ?? new Error('Invalid or expired code.'));
+      setConfirmError(err ?? new Error(t("Invalid or expired code.")));
     } finally {
       setConfirmSubmitting(false);
     }
@@ -154,17 +157,17 @@ const ChangeEmailCard: React.FC = () => {
 
   return (
     <RetroCard
-      title={<span className="font-retro tracking-wider2">CHANGE EMAIL</span>}
+      title={<span className="font-retro tracking-wider2">{t("CHANGE EMAIL")}</span>}
       subtitle={
         <span className="text-secondary-600 dark:text-secondary-400">
-          We&apos;ll email a 6-digit code to the new address to confirm you own it.
+          {t("We'll email a 6-digit code to the new address to confirm you own it.")}
         </span>
       }
     >
       {step.kind === 'form' ? (
         <form className="space-y-4" onSubmit={handleRequest}>
           <RetroInput
-            label="New email address"
+            label={t("New email address")}
             name="newEmail"
             type="email"
             autoComplete="email"
@@ -174,7 +177,7 @@ const ChangeEmailCard: React.FC = () => {
           />
           {user.has_password && (
             <RetroInput
-              label="Current password"
+              label={t("Current password")}
               name="currentPassword"
               type="password"
               autoComplete="current-password"
@@ -184,25 +187,25 @@ const ChangeEmailCard: React.FC = () => {
             />
           )}
 
-          <FormErrorAlert error={error} fallbackTitle="Couldn't start change" />
+          <FormErrorAlert error={error} fallbackTitle={t("Couldn't start change")} />
           {success && (
-            <RetroAlert tone="success" title="Saved">
+            <RetroAlert tone="success" title={t("Saved")}>
               {success}
             </RetroAlert>
           )}
 
           <Button type="submit" isLoading={submitting}>
-            Send confirmation code
+            {t("Send confirmation code")}
           </Button>
         </form>
       ) : (
         <form className="space-y-4" onSubmit={handleConfirm}>
           <p className="text-sm text-retro-ink dark:text-retro-ink-dark">
-            Enter the code we emailed to{' '}
+            {t("Enter the code we emailed to")}{' '}
             <span className="font-monoRetro">{step.newEmail}</span>.
           </p>
           <RetroInput
-            label="Confirmation code"
+            label={t("Confirmation code")}
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -218,11 +221,11 @@ const ChangeEmailCard: React.FC = () => {
             className="tracking-[0.5em] text-center"
           />
 
-          <FormErrorAlert error={confirmError} fallbackTitle="Couldn't verify code" />
+          <FormErrorAlert error={confirmError} fallbackTitle={t("Couldn't verify code")} />
 
           <div className="flex gap-3">
             <Button type="submit" isLoading={confirmSubmitting}>
-              Confirm new email
+              {t("Confirm new email")}
             </Button>
             <Button
               type="button"
@@ -233,7 +236,7 @@ const ChangeEmailCard: React.FC = () => {
                 setConfirmError(null);
               }}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
           </div>
         </form>
@@ -246,6 +249,7 @@ const ChangeEmailCard: React.FC = () => {
 // Password
 
 const PasswordCard: React.FC = () => {
+  const t = useTranslate();
   const { user, changePassword } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -265,15 +269,15 @@ const PasswordCard: React.FC = () => {
     setSuccess(null);
 
     if (newPassword !== confirmPassword) {
-      setError(new Error('Passwords do not match.'));
+      setError(new Error(t("Passwords do not match.")));
       return;
     }
     if (newPassword.length < 8) {
-      setError(new Error('Password must be at least 8 characters.'));
+      setError(new Error(t("Password must be at least 8 characters.")));
       return;
     }
     if (hasPassword && !currentPassword) {
-      setError(new Error('Enter your current password.'));
+      setError(new Error(t("Enter your current password.")));
       return;
     }
 
@@ -286,9 +290,9 @@ const PasswordCard: React.FC = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setSuccess('Password updated.');
+      setSuccess(t("Password updated."));
     } catch (err) {
-      setError(err ?? new Error('Could not update password.'));
+      setError(err ?? new Error(t("Could not update password.")));
     } finally {
       setSubmitting(false);
     }
@@ -298,21 +302,21 @@ const PasswordCard: React.FC = () => {
     <RetroCard
       title={
         <span className="font-retro tracking-wider2">
-          {hasPassword ? 'CHANGE PASSWORD' : 'SET A PASSWORD'}
+          {hasPassword ? t("CHANGE PASSWORD") : t("SET A PASSWORD")}
         </span>
       }
       subtitle={
         <span className="text-secondary-600 dark:text-secondary-400">
           {hasPassword
-            ? 'Rotate your password. You will stay signed in on this device.'
-            : 'Your account uses passwordless sign-in. Setting a password is optional — you can still use email links afterwards.'}
+            ? t("Rotate your password. You will stay signed in on this device.")
+            : t("Your account uses passwordless sign-in. Setting a password is optional — you can still use email links afterwards.")}
         </span>
       }
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
         {hasPassword && (
           <RetroInput
-            label="Current password"
+            label={t("Current password")}
             name="currentPassword"
             type="password"
             autoComplete="current-password"
@@ -322,7 +326,7 @@ const PasswordCard: React.FC = () => {
           />
         )}
         <RetroInput
-          label="New password"
+          label={t("New password")}
           name="newPassword"
           type="password"
           autoComplete="new-password"
@@ -333,7 +337,7 @@ const PasswordCard: React.FC = () => {
           hint="Minimum 8 characters"
         />
         <RetroInput
-          label="Confirm new password"
+          label={t("Confirm new password")}
           name="confirmPassword"
           type="password"
           autoComplete="new-password"
@@ -343,15 +347,15 @@ const PasswordCard: React.FC = () => {
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
 
-        <FormErrorAlert error={error} fallbackTitle="Couldn't update password" />
+        <FormErrorAlert error={error} fallbackTitle={t("Couldn't update password")} />
         {success && (
-          <RetroAlert tone="success" title="Saved">
+          <RetroAlert tone="success" title={t("Saved")}>
             {success}
           </RetroAlert>
         )}
 
         <Button type="submit" isLoading={submitting}>
-          {hasPassword ? 'Update password' : 'Set password'}
+          {hasPassword ? t("Update password") : t("Set password")}
         </Button>
       </form>
     </RetroCard>

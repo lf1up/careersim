@@ -1,0 +1,105 @@
+---
+interface Props {
+  locale?: 'en' | 'ru';
+}
+
+const { locale = 'en' } = Astro.props;
+---
+
+<div class="locale-control" data-careersim-language>
+  <details>
+    <summary>{locale === 'ru' ? 'Язык' : 'Language'}</summary>
+    <ul>
+      <li><a href="/" lang="en" hreflang="en" aria-current={locale === 'en' ? 'true' : undefined} data-choice="en">English</a></li>
+      <li><a href="/ru" lang="ru" hreflang="ru" aria-current={locale === 'ru' ? 'true' : undefined} data-choice="ru">Русский</a></li>
+    </ul>
+  </details>
+  {locale === 'en' && (
+    <aside data-suggestion hidden lang="ru">
+      <p>Хотите читать сайт по-русски?</p>
+      <a href="/ru" hreflang="ru" data-choice="ru">Русский</a>
+      <button type="button" data-dismiss>Нет, спасибо</button>
+    </aside>
+  )}
+</div>
+
+<script>
+  const preferenceKey = 'careersim-language';
+  const dismissalKey = 'careersim-language-suggestion-dismissed';
+
+  for (const menu of document.querySelectorAll('[data-careersim-language]')) {
+    const suggestion = menu.querySelector<HTMLElement>('[data-suggestion]');
+    try {
+      const preferred = localStorage.getItem(preferenceKey);
+      const browserPrefersRussian = navigator.languages
+        .map(language => language.toLowerCase().split('-')[0])
+        .find(language => language === 'en' || language === 'ru') === 'ru';
+      if (suggestion && localStorage.getItem(dismissalKey) !== 'ru' &&
+          (preferred === 'ru' || (preferred === null && browserPrefersRussian))) {
+        suggestion.hidden = false;
+      }
+    } catch {
+      // Language links still work with browser storage disabled.
+    }
+
+    for (const link of menu.querySelectorAll<HTMLAnchorElement>('[data-choice]')) {
+      link.addEventListener('click', () => {
+        try {
+          localStorage.setItem(preferenceKey, link.dataset.choice ?? 'en');
+          localStorage.removeItem(dismissalKey);
+        } catch {
+          // The link still works with browser storage disabled.
+        }
+        link.search = location.search;
+        link.hash = location.hash;
+      });
+    }
+
+    menu.querySelector('[data-dismiss]')?.addEventListener('click', () => {
+      if (suggestion) suggestion.hidden = true;
+      try {
+        localStorage.setItem(dismissalKey, 'ru');
+      } catch {
+        // The current suggestion is already hidden.
+      }
+    });
+  }
+</script>
+
+<style>
+  .locale-control {
+    position: relative;
+    z-index: 5;
+    flex: none;
+    font-size: 0.875rem;
+    color: #171717;
+  }
+
+  summary {
+    width: max-content;
+    border: 2px solid currentColor;
+    background: #fffdf5;
+    padding: 6px 9px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  ul, aside {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    min-width: max-content;
+    margin: 4px 0 0;
+    padding: 10px;
+    list-style: none;
+    border: 2px solid #171717;
+    background: #fffdf5;
+    color: #171717;
+    box-shadow: 3px 3px #171717;
+  }
+
+  aside p { margin: 0 0 6px; }
+  a, button { text-decoration: underline; }
+  li + li { margin-top: 4px; }
+  button { background: none; border: none; cursor: pointer; font: inherit; margin-inline-start: 10px; }
+</style>

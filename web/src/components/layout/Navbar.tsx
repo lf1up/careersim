@@ -1,8 +1,12 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
+import { LanguageMenu } from './LanguageMenu';
+import { unlocalizedPath } from '@/lib/locales';
+import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import Link from '@/components/layout/LocalizedLink';
+import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import { UserIcon } from '@heroicons/react/24/outline';
 
@@ -35,10 +39,11 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 export const Navbar: React.FC = () => {
+  const t = useTranslate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { user, logout, isAuthenticated, isLoading } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
+  const router = useLocalizedRouter();
+  const pathname = unlocalizedPath(usePathname() || '/');
 
   const handleLogout = () => {
     logout();
@@ -111,7 +116,7 @@ export const Navbar: React.FC = () => {
                   href={item.href}
                   className={desktopNavLinkClass(isActive(pathname, item.href))}
                 >
-                  {item.label}
+                  {t(item.label)}
                   {item.badge ? (
                     <RetroBadge color="yellow" className="px-1.5 py-0 text-[10px] leading-4 shadow-none">
                       {item.badge}
@@ -122,6 +127,7 @@ export const Navbar: React.FC = () => {
             </div>
           </div>
 
+          <LanguageMenu />
           <div className="hidden xl:flex xl:shrink-0 xl:items-center">
             <div className="flex items-center space-x-4">
               {isAuthenticated ? (
@@ -130,8 +136,8 @@ export const Navbar: React.FC = () => {
                   <ThemeToggle />
                   <Link
                     href="/profile"
-                    aria-label="Profile and billing"
-                    title={user?.email ? `Profile and billing (${user.email})` : 'Profile and billing'}
+                    aria-label={t("Profile and billing")}
+                    title={user?.email ? `${t("Profile and billing")} (${user.email})` : t("Profile and billing")}
                     className="inline-flex h-10 w-10 items-center justify-center border-2 border-black dark:border-retro-ink-dark bg-white dark:bg-retro-surface-dark shadow-retro-2 dark:shadow-retro-dark-2 transition-[transform,box-shadow] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-retro-1 dark:hover:shadow-retro-dark-1 active:translate-x-[2px] active:translate-y-[2px] active:shadow-retro-1 dark:active:shadow-retro-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-retro-ink-dark focus-visible:ring-offset-2"
                   >
                     <UserIcon className="h-5 w-5 text-retro-ink dark:text-retro-ink-dark" aria-hidden="true" />
@@ -143,7 +149,7 @@ export const Navbar: React.FC = () => {
                       'bg-white dark:bg-retro-surface-dark text-retro-ink dark:text-retro-ink-dark',
                     )}
                   >
-                    Sign out
+                    {t("Sign out")}
                   </button>
                 </>
               ) : (
@@ -159,7 +165,7 @@ export const Navbar: React.FC = () => {
                           'bg-white dark:bg-retro-surface-dark text-retro-ink dark:text-retro-ink-dark',
                         )}
                       >
-                        Sign in
+                        {t("Sign in")}
                       </Link>
                       <Link
                         href="/register"
@@ -168,7 +174,7 @@ export const Navbar: React.FC = () => {
                           'bg-primary-300 dark:bg-primary-600 text-black dark:text-white',
                         )}
                       >
-                        Sign up
+                        {t("Sign up")}
                       </Link>
                     </>
                   )}
@@ -185,7 +191,7 @@ export const Navbar: React.FC = () => {
               onClick={() => setIsMobileMenuOpen((v) => !v)}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-menu"
-              aria-label={isMobileMenuOpen ? 'Close main menu' : 'Open main menu'}
+              aria-label={isMobileMenuOpen ? t("Close main menu") : t("Open main menu")}
               className="inline-flex h-9 w-9 items-center justify-center border-2 border-black dark:border-retro-ink-dark bg-white dark:bg-retro-surface-dark shadow-retro-2 dark:shadow-retro-dark-2 transition-[transform,box-shadow] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-retro-1 dark:hover:shadow-retro-dark-1 active:translate-x-[2px] active:translate-y-[2px] active:shadow-retro-1 dark:active:shadow-retro-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-retro-ink-dark focus-visible:ring-offset-2"
             >
               <svg
@@ -222,7 +228,7 @@ export const Navbar: React.FC = () => {
                   className={mobileNavLinkClass(isActive(pathname, item.href))}
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
-                  {item.label}
+                  {t(item.label)}
                   {item.badge ? (
                     <RetroBadge color="yellow" className="px-1.5 py-0 text-[10px] leading-4 shadow-none">
                       {item.badge}
@@ -238,7 +244,7 @@ export const Navbar: React.FC = () => {
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={mobileActionClass()}
                     >
-                      Profile &amp; billing
+                      {t("Profile & billing")}
                     </Link>
                     <button
                       onClick={() => {
@@ -247,7 +253,7 @@ export const Navbar: React.FC = () => {
                       }}
                       className={mobileActionClass()}
                     >
-                      Sign out
+                      {t("Sign out")}
                     </button>
                   </>
                 ) : !isLoading ? (
@@ -257,14 +263,14 @@ export const Navbar: React.FC = () => {
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={mobileActionClass()}
                     >
-                      Sign in
+                      {t("Sign in")}
                     </Link>
                     <Link
                       href="/register"
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={mobileActionClass('primary')}
                     >
-                      Sign up
+                      {t("Sign up")}
                     </Link>
                   </>
                 ) : null}

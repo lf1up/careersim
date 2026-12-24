@@ -39,6 +39,37 @@ describe('statelessness contract', () => {
     return res.json();
   }
 
+  it('persists a Russian practice locale through later turns and validates input', async () => {
+    const { authHeader } = await registerAndAuth(h.app);
+    const create = (practiceLocale: string) => h.app.inject({
+      method: 'POST',
+      url: '/v1/sessions',
+      payload: { simulation_slug: SLUG, practice_locale: practiceLocale },
+      headers: authHeader,
+    });
+
+    expect((await create('invalid')).statusCode).toBe(400);
+    const result = await create('ru');
+    expect(result.statusCode).toBe(201);
+    expect(result.json().practice_locale).toBe('ru');
+    const id = result.json().id;
+
+    const turn = await h.app.inject({
+      method: 'POST',
+      url: `/v1/sessions/${id}/messages`,
+      payload: { content: 'Здравствуйте!' },
+      headers: authHeader,
+    });
+    expect(turn.statusCode).toBe(200);
+    expect(turn.json().practice_locale).toBe('ru');
+
+    const saved = await h.app.inject({ method: 'GET', url: `/v1/sessions/${id}`, headers: authHeader });
+    expect(saved.json().practice_locale).toBe('ru');
+    expect(saved.json().messages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ role: 'human', content: 'Здравствуйте!' }),
+    ]));
+  });
+
   it('two sessions owned by different users do not bleed', async () => {
     const alice = await registerAndAuth(h.app, 'alice@example.com');
     const bob = await registerAndAuth(h.app, 'bob@example.com');

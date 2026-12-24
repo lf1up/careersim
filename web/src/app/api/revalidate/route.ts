@@ -53,8 +53,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   revalidatePath('/blog');
+  revalidatePath('/en/blog');
   for (const slug of slugs) {
     revalidatePath(`/blog/${slug}`);
+    revalidatePath(`/en/blog/${slug}`);
   }
   // Keep both discovery files fresh after post publication, changes, or removal.
   revalidatePath('/sitemap.xml');

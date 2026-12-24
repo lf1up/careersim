@@ -17,16 +17,19 @@ export interface AgentAvatarResponse {
   body: AsyncIterable<Buffer | Uint8Array | string>;
 }
 
+import type { PracticeLocale } from './locales.js';
+
 export interface AgentClient {
   health(): Promise<{ status: string }>;
-  listSimulations(): Promise<AgentSimulationsResponse>;
-  getSimulation(slug: string): Promise<AgentSimulationDetail>;
+  listSimulations(locale?: PracticeLocale): Promise<AgentSimulationsResponse>;
+  getSimulation(slug: string, locale?: PracticeLocale): Promise<AgentSimulationDetail>;
   listPersonas(): Promise<AgentPersonasResponse>;
   getPersonaDefinition(slug: string): Promise<Record<string, unknown>>;
   getPersonaAvatar(args: { slug: string; signal?: AbortSignal }): Promise<AgentAvatarResponse>;
   initConversation(args: {
     simulationSlug: string;
     sessionId?: string;
+    practiceLocale?: PracticeLocale;
   }): Promise<AgentConversationResponse>;
   turn(args: {
     state: AgentWireState;
@@ -153,12 +156,12 @@ export class HttpAgentClient implements AgentClient {
     return this.getJson('/health');
   }
 
-  listSimulations(): Promise<AgentSimulationsResponse> {
-    return this.getJson('/simulations');
+  listSimulations(locale?: PracticeLocale): Promise<AgentSimulationsResponse> {
+    return this.getJson(locale ? `/simulations?locale=${locale}` : '/simulations');
   }
 
-  getSimulation(slug: string): Promise<AgentSimulationDetail> {
-    return this.getJson(`/simulations/${encodeURIComponent(slug)}`);
+  getSimulation(slug: string, locale?: PracticeLocale): Promise<AgentSimulationDetail> {
+    return this.getJson(`/simulations/${encodeURIComponent(slug)}${locale ? `?locale=${locale}` : ''}`);
   }
 
   listPersonas(): Promise<AgentPersonasResponse> {
@@ -196,10 +199,12 @@ export class HttpAgentClient implements AgentClient {
   initConversation(args: {
     simulationSlug: string;
     sessionId?: string;
+    practiceLocale?: PracticeLocale;
   }): Promise<AgentConversationResponse> {
     return this.postJson('/conversation/init', {
       simulation_slug: args.simulationSlug,
       session_id: args.sessionId,
+      practice_locale: args.practiceLocale,
     });
   }
 

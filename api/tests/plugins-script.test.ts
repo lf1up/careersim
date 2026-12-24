@@ -19,8 +19,8 @@ const overlays = () => [
   join(apiRoot, 'src/extensions/installed'),
   join(apiRoot, 'dist/extensions/installed'),
   join(webRoot, 'src/extensions/installed'),
-  join(webRoot, 'src/app/(app)/(plugins)'),
-  join(webRoot, 'src/app/(public)/(plugins)'),
+  join(webRoot, 'src/app/[locale]/(app)/(plugins)'),
+  join(webRoot, 'src/app/[locale]/(public)/(plugins)'),
 ];
 
 async function run(
@@ -138,9 +138,25 @@ describe('plugins.mjs', () => {
     expect(await readFile(join(webRoot, 'src/extensions/installed/demo/shared/imports.ts'), 'utf8')).toContain("from './note'");
     expect(await readFile(join(apiRoot, 'src/extensions/installed/demo/shared/imports.ts'), 'utf8')).toContain("from './note.js'");
     expect(existsSync(join(webRoot, 'src/extensions/installed/index.ts'))).toBe(true);
-    expect(existsSync(join(webRoot, 'src/app/(app)/(plugins)/demo/page.tsx'))).toBe(true);
-    expect(existsSync(join(webRoot, 'src/app/(public)/(plugins)/p/[token]/page.tsx'))).toBe(true);
+    expect(existsSync(join(webRoot, 'src/app/[locale]/(app)/(plugins)/demo/page.tsx'))).toBe(true);
+    expect(existsSync(join(webRoot, 'src/app/[locale]/(public)/(plugins)/p/[token]/page.tsx'))).toBe(true);
     expect(existsSync(join(webRoot, 'src/extensions/installed/demo/web/app'))).toBe(false);
+  });
+
+  it.each([false, true])('cleans pre-locale generated routes while installing=%s', async installing => {
+    const script = join(webRoot, 'scripts/plugins.mjs');
+    const oldApp = join(webRoot, 'src/app/(app)/(plugins)/demo');
+    const oldPublic = join(webRoot, 'src/app/(public)/(plugins)/p');
+    for (const path of [oldApp, oldPublic]) {
+      await mkdir(path, { recursive: true });
+      await writeFile(join(path, 'page.tsx'), 'export default function Page() { return "Stale"; }');
+    }
+
+    await run(script, { CAREERSIM_PLUGINS: installing ? 'demo' : '', CAREERSIM_PLUGIN_DIR: fixtureDir });
+
+    expect(existsSync(oldApp)).toBe(false);
+    expect(existsSync(oldPublic)).toBe(false);
+    expect(existsSync(join(webRoot, 'src/app/[locale]/(app)/(plugins)/demo/page.tsx'))).toBe(installing);
   });
 
   it('updates plugin pages in place and removes only obsolete routes', async () => {
@@ -148,8 +164,8 @@ describe('plugins.mjs', () => {
     await cp(fixtureDir, sourceRoot, { recursive: true });
     const env = { CAREERSIM_PLUGINS: 'demo', CAREERSIM_PLUGIN_DIR: sourceRoot };
     const script = join(webRoot, 'scripts/plugins.mjs');
-    const routeRoot = join(webRoot, 'src/app/(app)/(plugins)/demo');
-    const publicRoot = join(webRoot, 'src/app/(public)/(plugins)/p/[token]');
+    const routeRoot = join(webRoot, 'src/app/[locale]/(app)/(plugins)/demo');
+    const publicRoot = join(webRoot, 'src/app/[locale]/(public)/(plugins)/p/[token]');
     await run(script, env);
     const appInode = (await stat(routeRoot)).ino;
     const publicInode = (await stat(publicRoot)).ino;
@@ -161,7 +177,7 @@ describe('plugins.mjs', () => {
     expect(await readFile(join(routeRoot, 'page.tsx'), 'utf8')).toContain('Updated');
     await rm(join(sourceRoot, 'demo/web/app/(public)/p'), { recursive: true });
     await run(script, env);
-    expect(existsSync(join(webRoot, 'src/app/(public)/(plugins)/p'))).toBe(false);
+    expect(existsSync(join(webRoot, 'src/app/[locale]/(public)/(plugins)/p'))).toBe(false);
     expect(existsSync(join(routeRoot, 'page.tsx'))).toBe(true);
   });
 

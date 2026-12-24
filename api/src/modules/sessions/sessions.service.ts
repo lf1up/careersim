@@ -1,3 +1,4 @@
+import type { PracticeLocale } from '../../agent/locales.js';
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 
 import { isGroupScene, type AgentParticipant } from '../../agent/types.js';
@@ -54,6 +55,7 @@ export interface SessionConfig {
 }
 
 export interface SessionDetail {
+  practice_locale: PracticeLocale;
   assessment_mode?: 'open' | 'practice';
   evaluation_pending: boolean;
   participants: AgentParticipant[];
@@ -82,6 +84,7 @@ export interface SessionDetail {
 }
 
 export interface SessionSummary {
+  practice_locale: PracticeLocale;
   id: string;
   simulation_slug: string;
   /** Title stored on the session snapshot. Null when the snapshot has none. */
@@ -128,7 +131,7 @@ interface PersonaPolicy {
 }
 
 export interface SessionsService {
-  create(userId: string, simulationSlug: string): Promise<SessionDetail>;
+  create(userId: string, simulationSlug: string, practiceLocale?: PracticeLocale): Promise<SessionDetail>;
   get(userId: string, sessionId: string): Promise<SessionDetail>;
   list(userId: string): Promise<SessionSummary[]>;
   /**
@@ -315,6 +318,7 @@ export function createSessionsService(
     const snapshot = session.stateSnapshot;
     return {
       id: session.id,
+      practice_locale: snapshot.practice_locale ?? 'en',
       simulation_slug: session.simulationSlug,
       simulation_title: readSimulationTitle(snapshot),
       created_at: session.createdAt.toISOString(),
@@ -448,7 +452,9 @@ export function createSessionsService(
       // `session` was loaded this throws 409 before any message rows are
       // written, so a conflicting turn can never leave partial data.
       const updatedRow = await updateSession(tx, session.id, session.version, {
-        stateSnapshot: response.state,
+        stateSnapshot: session.stateSnapshot.practice_locale
+          ? { ...response.state, practice_locale: session.stateSnapshot.practice_locale }
+          : response.state,
         ...patch,
       });
       const existing = await countMessages(tx, session.id);
@@ -468,7 +474,7 @@ export function createSessionsService(
   }
 
   return {
-    async create(userId, simulationSlug) {
+    async create(userId, simulationSlug, practiceLocale) {
       const provider = simulationSlug.includes(':')
         ? providerForSlug(providers, simulationSlug)
         : null;
@@ -478,25 +484,26 @@ export function createSessionsService(
 
       let response: AgentConversationResponse;
       if (provider) {
-        const prepared = await provider.prepareSession({ slug: simulationSlug, userId });
+        const prepared = await provider.prepareSession({ slug: simulationSlug, userId, ...(practiceLocale && { practiceLocale }) });
+        const state = { ...prepared.state, ...(practiceLocale && { practice_locale: practiceLocale }) };
         if (prepared.state.proactive_trigger === 'start') {
-          response = await agent.proactive({ state: prepared.state, triggerType: 'start' });
+          response = await agent.proactive({ state, triggerType: 'start' });
         } else {
           response = {
-            state: prepared.state,
-            messages: prepared.state.messages ?? [],
-            goal_progress: prepared.state.goal_progress ?? [],
+            state,
+            messages: state.messages ?? [],
+            goal_progress: state.goal_progress ?? [],
             analysis: {},
           };
         }
       } else {
-        response = await agent.initConversation({ simulationSlug });
+        response = await agent.initConversation({ simulationSlug, ...(practiceLocale && { practiceLocale }) });
       }
 
       const row = await db.transaction(async (tx) => {
         const [created] = await tx
           .insert(sessions)
-          .values({ userId, simulationSlug, stateSnapshot: response.state })
+          .values({ userId, simulationSlug, stateSnapshot: { ...response.state, ...(practiceLocale && { practice_locale: practiceLocale }) } })
           .returning();
         if (!created) throw new Error('Failed to create session');
 
@@ -539,6 +546,7 @@ export function createSessionsService(
       const byId = new Map(counts.map((c) => [c.sessionId, Number(c.count)]));
       return sessionRows.map((r) => ({
         id: r.id,
+        practice_locale: r.stateSnapshot.practice_locale ?? 'en',
         simulation_slug: r.simulationSlug,
         simulation_title: readSimulationTitle(r.stateSnapshot),
         created_at: r.createdAt.toISOString(),

@@ -1,5 +1,6 @@
 ---
 import Analytics from '@vercel/analytics/astro';
+import LanguageMenu from '../components/LanguageMenu.astro';
 import LandingFooter from '../components/LandingFooter.astro';
 import { landingAnalyticsProps } from '../lib/analytics';
 import '../styles/global.css';
@@ -535,6 +536,9 @@ const githubIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule=
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={pageDescription} />
     <link rel="canonical" href={siteUrl} />
+    <link rel="alternate" hreflang="en" href={new URL('/', siteUrl).href} />
+    <link rel="alternate" hreflang="ru" href={new URL('/ru', siteUrl).href} />
+    <link rel="alternate" hreflang="x-default" href={new URL('/', siteUrl).href} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:type" content="website" />
@@ -572,6 +576,7 @@ const githubIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule=
       </nav>
 
       <div class="header-actions">
+        <LanguageMenu />
         <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on GitHub`}>
           <Fragment set:html={githubIcon} />
         </a>
