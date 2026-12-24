@@ -1,7 +1,7 @@
 'use client';
 
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslate } from '@/contexts/LocaleContext';
-import { useRef, useState, type FormEvent } from 'react';
 import { AltchaWidget, type AltchaHandle } from '@/components/auth/AltchaWidget';
 import { Button } from '@/components/ui/Button';
 import { RetroInput } from '@/components/ui/RetroInput';
@@ -9,8 +9,12 @@ import { RetroAlert } from '@/components/ui/RetroBadge';
 
 export type ContactReason = 'general' | 'higher-limits' | 'pro';
 
+const MIN_MESSAGE_LENGTH = 20;
+
 export function ContactForm({ reason }: { reason: ContactReason }) {
   const t = useTranslate();
+  const messageId = useId();
+  const messageHintId = `${messageId}-hint`;
   const [proof, setProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,9 +61,13 @@ export function ContactForm({ reason }: { reason: ContactReason }) {
           <option value="pro">{t("Pro question")}</option>
         </select>
       </label>
-      <label className="block space-y-2 text-sm font-semibold">{t("Message")}
-        <textarea name="message" minLength={20} maxLength={4000} rows={6} required className="w-full border-2 border-black bg-white p-3 text-black shadow-retro-2 dark:bg-retro-surface-dark dark:text-retro-ink-dark dark:border-retro-ink-dark" />
-      </label>
+      <div className="space-y-2">
+        <label htmlFor={messageId} className="block text-sm font-semibold">{t("Message")}</label>
+        <textarea id={messageId} name="message" minLength={MIN_MESSAGE_LENGTH} maxLength={4000} rows={6} required aria-describedby={messageHintId} className="w-full border-2 border-black bg-white p-3 text-black shadow-retro-2 dark:bg-retro-surface-dark dark:text-retro-ink-dark dark:border-retro-ink-dark" />
+        <p id={messageHintId} className="text-sm text-secondary-600 dark:text-secondary-400">
+          {t("At least {count} characters.").replace("{count}", String(MIN_MESSAGE_LENGTH))}
+        </p>
+      </div>
       <div hidden aria-hidden="true"><label>{t("Website")}<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
       <AltchaWidget challengeUrl="/api/altcha-challenge" onVerified={setProof} onReset={() => setProof(null)} handleRef={captcha} />
       {error && <RetroAlert tone="error" title={t("Could not send")}>{error}</RetroAlert>}
