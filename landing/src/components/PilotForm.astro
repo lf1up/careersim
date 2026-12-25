@@ -1,0 +1,141 @@
+---
+import Icon from './Icon.astro';
+const email = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
+---
+<section class="band" id="contact">
+  <div class="wrap inquiry">
+    <div>
+      <h2>Request a pilot</h2>
+      <p class="lead">Tell us which conversation your team wants to practice. We’ll reply within two business days with a pilot proposal.</p>
+      <p>Prefer email? <a href={`mailto:${email}`}>{email}</a></p>
+    </div>
+    <div class="request">
+      <form id="pilot-form" method="dialog">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" hidden />
+        <label>Name<input name="name" required autocomplete="name" maxlength="120" placeholder="Alex Morgan"/></label>
+        <label>Work email<input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="alex@company.com"/></label>
+        <label>Company<input name="company" required autocomplete="organization" maxlength="160" placeholder="Company name"/></label>
+        <label>Use case
+          <span class="select-wrap">
+            <select name="useCase" required>
+              <option value="support">Support practice</option>
+              <option value="training">Training</option>
+              <option value="assessment">Assessment</option>
+              <option value="content">Content workflows</option>
+              <option value="platform">White-label or API</option>
+              <option value="other">Custom project</option>
+            </select>
+            <Icon name="caret-down-bold" size={18}/>
+          </span>
+        </label>
+        <label class="wide">What would you like to work on?
+          <textarea name="message" required rows="4" minlength="20" maxlength="4000" aria-describedby="message-hint" placeholder="Our new support reps need practice explaining refund delays."></textarea>
+          <span id="message-hint">Use at least 20 characters. Leave out private customer details.</span>
+        </label>
+        <div class="wide form-actions">
+          <button class="button primary" type="submit">Review request <Icon name="arrow-right-bold" size={20}/></button>
+          <span>You can edit your request before sending it.</span>
+        </div>
+      </form>
+      <form id="draft" action="/api/contact" method="post" hidden>
+        <h3 tabindex="-1">Review your request</h3>
+        <p id="draft-body"></p>
+        <altcha-widget challenge="/api/altcha-challenge" name="altcha" hidefooter></altcha-widget>
+        <p role="alert" class="form-error"></p>
+        <div class="form-actions">
+          <button class="button primary" type="submit">Send inquiry</button>
+          <button type="button" id="edit" class="button">Edit request</button>
+        </div>
+      </form>
+      <div id="sent" hidden role="status" tabindex="-1">
+        <h3>Inquiry sent</h3>
+        <p>Thanks for getting in touch. We’ll reply within two business days.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import 'altcha';
+
+  const form = document.querySelector<HTMLFormElement>('#pilot-form')!;
+  const draft = document.querySelector<HTMLFormElement>('#draft')!;
+  const success = document.querySelector<HTMLElement>('#sent')!;
+  const useCase = form.querySelector('select')!;
+  const message = form.querySelector('textarea')!;
+  const edit = draft.querySelector<HTMLButtonElement>('#edit')!;
+  const send = draft.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const error = draft.querySelector<HTMLElement>('.form-error')!;
+
+  function editDraft() {
+    draft.hidden = true;
+    form.hidden = false;
+    message.focus({preventScroll:true});
+    form.scrollIntoView({block:'center'});
+  }
+  edit.addEventListener('click', editDraft);
+  document.querySelector('#custom-link')!.addEventListener('click', () => {
+    if (send.disabled) return;
+    if (!success.hidden) {
+      form.reset();
+      success.hidden = true;
+    }
+    useCase.value = 'other';
+    if (form.hidden) editDraft();
+  });
+
+  for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
+    field.addEventListener('input', () => {
+      field.setCustomValidity(field.value && field.value.trim().length < Math.max(1, field.minLength)
+        ? (field === message ? 'Please enter at least 20 characters.' : 'Please enter a value.') : '');
+    });
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = new FormData(form);
+    draft.querySelector('#draft-body')!.textContent = [
+      'Name: ' + fields.get('name'),
+      'Work email: ' + fields.get('email'),
+      'Company: ' + fields.get('company'),
+      'Use case: ' + useCase.selectedOptions[0].text, '', message.value.trim()
+    ].join('\n');
+    error.textContent = '';
+    form.hidden = true;
+    draft.hidden = false;
+    draft.querySelector('h3')!.focus({preventScroll:true});
+    draft.scrollIntoView({block:'center'});
+  });
+
+  draft.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (send.disabled) return;
+    const body = new FormData(form);
+    const token = new FormData(draft).get('altcha');
+    if (!token) {
+      error.textContent = 'Please complete the verification before sending.';
+      return;
+    }
+    body.set('altcha', token);
+    error.textContent = '';
+    send.disabled = edit.disabled = true;
+    send.textContent = 'Sending…';
+    try {
+      const response = await fetch(draft.action, { method: 'POST', body });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        error.textContent = typeof result?.error === 'string'
+          ? result.error : 'Please try again or email us directly.';
+        return;
+      }
+      draft.hidden = true;
+      success.hidden = false;
+      success.focus();
+    } catch {
+      error.textContent = 'Check your connection and try again, or email us directly.';
+    } finally {
+      send.disabled = edit.disabled = false;
+      send.textContent = 'Send inquiry';
+      draft.querySelector('altcha-widget')?.reset();
+    }
+  });
+</script>

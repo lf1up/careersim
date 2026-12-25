@@ -1,0 +1,10 @@
+---
+import icons from './icons.json';
+interface Props {
+  name: keyof typeof icons;
+  size?: number;
+}
+const { name, size = 24 } = Astro.props;
+const icon = icons[name];
+---
+<svg width={size} height={size} viewBox={`0 0 ${icon.size} ${icon.size}`} aria-hidden="true" set:html={icon.body} />

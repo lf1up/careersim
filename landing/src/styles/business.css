@@ -1,0 +1,674 @@
+.teams {
+  --mint: #cdf8f1;
+  --blue: var(--mint);
+  --shadow-color: #91d6d5;
+}
+.teams .wrap {
+  width: min(1364px, 100% - var(--gutter) * 2);
+}
+.teams nav {
+  font-size: clamp(14px, 1.32vw, 20px);
+}
+.teams .start {
+  font-size: clamp(15px, 1.32vw, 20px);
+}
+.teams .portrait {
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 0.76em;
+}
+.teams .portrait img {
+  width: 162%;
+  margin: -8% 0 0 -31%;
+  border: 0;
+  border-radius: 0;
+}
+
+.brand-section {
+  border-left: 1.5px solid;
+  padding-left: 1em;
+  font-size: clamp(18px, 1.6vw, 24px);
+  font-weight: 820;
+  letter-spacing: -0.045em;
+}
+.teams nav a[aria-current] {
+  text-decoration: underline var(--yellow) 4px;
+  text-underline-offset: 7px;
+}
+.teams nav .business {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+}
+.teams .actions .button {
+  padding-inline: 1.12em;
+}
+.teams h1 {
+  font-size: min(5.37vw, 80px);
+  letter-spacing: -0.043em;
+  line-height: 1.16;
+}
+.teams .intro > p {
+  max-width: 21.5em;
+}
+.teams .demo {
+  --shadow: 0.34em 0.46em var(--shadow-color);
+}
+.teams .bar {
+  gap: 1.55em;
+}
+.teams .conversation {
+  padding-top: 1.35em;
+  padding-inline: 1.1em;
+}
+.teams .partner p {
+  max-width: 20em;
+}
+.teams .reply {
+  width: 76%;
+  text-wrap: balance;
+}
+.teams .feedback h2 {
+  font-size: 1.43em;
+}
+.teams .feedback {
+  width: 88%;
+  padding-block: 0.84em 0.93em;
+}
+.checks {
+  display: grid;
+  gap: 0.24em;
+  padding-bottom: 0.5em;
+  margin: 0.58em 0 0.52em;
+  border-bottom: 1px solid #ffffff80;
+}
+.checks li {
+  display: flex;
+  gap: 0.65em;
+  align-items: center;
+  font-size: 1.19em;
+  font-weight: 510;
+}
+.checks svg {
+  height: 1.53em;
+  width: 1.53em;
+  color: #98f5b2;
+}
+.checks li:last-child svg {
+  color: var(--yellow);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.teams .benefits {
+  gap: 3%;
+  padding-block: clamp(40px, 4.2vw, 64px);
+}
+.teams .benefits svg,
+.timeline svg {
+  width: 69%;
+  height: 69%;
+}
+.teams .benefits h2 {
+  font-size: clamp(20px, 1.78vw, 27px);
+}
+.teams .benefits p {
+  max-width: 20ch;
+  text-wrap: pretty;
+}
+
+#pilot {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(42px, 4.2vw, 66px);
+}
+#pilot h2,
+#pilot .lead {
+  text-align: center;
+}
+#pilot h2 {
+  font-size: clamp(36px, 4.6vw, 72px);
+}
+#pilot h2 em {
+  font-style: normal;
+  text-decoration: underline var(--yellow) 6px;
+  text-underline-offset: 0.1em;
+}
+#pilot .lead {
+  margin: 0.72em auto 0;
+  font-size: clamp(20px, 1.9vw, 29px);
+}
+.pilot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3%;
+  align-items: center;
+  margin-top: clamp(36px, 3.18vw, 49px);
+}
+.timeline {
+  padding-left: 3%;
+  display: grid;
+  gap: clamp(40px, 4.6vw, 72px);
+}
+.timeline li {
+  display: flex;
+  gap: clamp(18px, 2vw, 30px);
+  position: relative;
+}
+.timeline li:not(:last-child):before {
+  content: '';
+  position: absolute;
+  left: min(3.25vw, 48px);
+  top: 95%;
+  height: 5vw;
+  border-left: 4px dotted #48495b;
+}
+.timeline .badge {
+  width: min(6.5vw, 96px);
+  height: min(6.5vw, 96px);
+  border-radius: 20px;
+}
+.timeline h3 {
+  font-size: clamp(22px, 2.16vw, 33px);
+}
+.timeline p {
+  text-wrap: balance;
+  margin-top: 0.4em;
+  font-size: clamp(17px, 1.43vw, 22px);
+  line-height: 1.39;
+}
+.review-stage {
+  display: grid;
+  place-items: center;
+  padding: 4.1% 7% 6%;
+  border-radius: 32px;
+  background: var(--mint) url('../assets/hero-wave.png') center/cover;
+}
+.report {
+  grid-area: 1/1;
+  position: relative;
+  width: 94%;
+  font-size: clamp(16px, 1.3vw, 20px);
+  padding: 1.5em 1.65em;
+  border-radius: 1.1em;
+  border: 2px solid var(--ink);
+  background: white;
+  box-shadow:
+    0.25em 0.26em white,
+    0.25em 0.26em 0 1.6px var(--ink),
+    0.56em 0.62em var(--shadow-color);
+}
+.report[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.report-title,
+.finding,
+.report blockquote,
+.custom,
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.report-title {
+  justify-content: space-between;
+}
+.report-title h3 {
+  font-size: 1.93em;
+}
+.report-title span {
+  background: #c5fbd5;
+  font-weight: 720;
+  padding: 0.34em 0.68em;
+  border-radius: 0.7em;
+  font-size: 0.86em;
+  letter-spacing: -0.025em;
+}
+.report > p {
+  margin: 0.32em 0 0.8em;
+  padding-bottom: 0.72em;
+  border-bottom: 1px solid #747888;
+  font-weight: 560;
+}
+.report p {
+  font-size: 1.02em;
+  line-height: 1.31;
+}
+.finding {
+  align-items: flex-start;
+  margin-block: 0.8em;
+  gap: 0.72em;
+}
+.finding svg {
+  width: 1.52em;
+  height: 1.52em;
+  color: #198147;
+}
+.finding + .finding svg {
+  color: #b57506;
+}
+.finding h4 {
+  font-size: 1.18em;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin-bottom: 0.12em;
+}
+.report blockquote {
+  font-size: 1.1em;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  padding: 0.78em 1em;
+  gap: 0.6em;
+  background: #171b2f;
+  color: white;
+  border-radius: 0.62em;
+  font-weight: 680;
+  margin-top: 1em;
+}
+.report blockquote svg {
+  color: var(--yellow);
+}
+.teams .banner {
+  padding: clamp(22px, 1.8vw, 28px) clamp(28px, 3vw, 46px);
+  background: var(--mint);
+  margin-top: clamp(38px, 2.7vw, 46px);
+  border-radius: 26px;
+}
+.teams .banner h3 {
+  font-size: clamp(26px, 2.52vw, 38px);
+}
+.teams .banner p {
+  margin-top: 0.12em;
+  font-size: clamp(18px, 1.65vw, 25px);
+}
+.teams .banner .button {
+  font-size: clamp(18px, 1.55vw, 24px);
+}
+.teams .grid.scenarios {
+  grid-template-columns: repeat(3, 1fr);
+}
+.custom {
+  margin-top: 46px;
+  border-top: 1px solid var(--line);
+  padding-top: 38px;
+  justify-content: space-between;
+}
+.custom p {
+  max-width: 65ch;
+  margin-top: 10px;
+}
+#contact {
+  background: var(--mint);
+}
+.inquiry {
+  display: grid;
+  grid-template-columns: 36% 57%;
+  gap: 7%;
+  align-items: start;
+}
+.inquiry p + p {
+  margin-top: 1.35em;
+}
+.inquiry p a {
+  text-decoration: underline;
+  font-weight: 650;
+  text-underline-offset: 4px;
+  color: var(--ink);
+}
+.request {
+  min-width: 0;
+  background: white;
+  border: 1.6px solid;
+  border-radius: 22px;
+  box-shadow: 5px 7px var(--shadow-color);
+  padding: clamp(24px, 2.65vw, 40px);
+}
+#pilot-form:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.request label {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  font-size: 16px;
+}
+.request :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  background: white;
+  border: 1px solid #898c9b;
+  border-radius: 9px;
+  color: var(--ink);
+  font:
+    400 16px/1.42 Inter,
+    sans-serif;
+}
+.request :is(input, textarea)::placeholder {
+  color: #65697b;
+}
+.request .select-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.request .select-wrap select {
+  appearance: none;
+  padding-right: 46px;
+}
+.request .select-wrap svg {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--ink);
+}
+.request textarea {
+  resize: vertical;
+}
+.request span {
+  font-size: 14px;
+  font-weight: 440;
+  color: var(--body);
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+.wide {
+  grid-column: 1/-1;
+}
+.form-actions {
+  gap: 20px;
+}
+#draft altcha-widget {
+  display: block;
+  margin-top: 20px;
+}
+.request .form-error {
+  color: #98213a;
+  margin-top: 12px;
+}
+.request button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+#draft-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f7f8fb;
+  border-radius: 12px;
+  padding: 18px;
+  margin-top: 24px;
+}
+#draft .form-actions {
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+
+@media (min-width: 1121px) {
+  .teams .actions {
+    font-size: min(1.69vw, 25px);
+  }
+  .teams .reply p {
+    font-size: 1.04em;
+  }
+  .teams .feedback p {
+    font-size: 1.08em;
+  }
+  .teams .benefits {
+    padding-block: min(4vw, 60px);
+  }
+}
+@media (max-width: 1120px) {
+  .teams .bar {
+    gap: 1em;
+  }
+  .teams .reply {
+    width: 86%;
+  }
+  .teams .feedback {
+    width: 94%;
+  }
+  .teams .actions .button {
+    padding-inline: 1em;
+  }
+  .report {
+    width: 100%;
+    padding: 1.3em;
+  }
+  .timeline {
+    padding-left: 0;
+  }
+  .timeline .badge {
+    border-radius: 14px;
+  }
+  .inquiry {
+    grid-template-columns: 34% 61%;
+    gap: 5%;
+  }
+}
+@media (max-width: 960px) {
+  .teams h1 {
+    font-size: 5.02vw;
+  }
+  .teams .actions .button {
+    padding-inline: 0.73em;
+  }
+  .teams .benefits {
+    gap: 22px;
+  }
+  .timeline li:not(:last-child):before {
+    display: none;
+  }
+  .timeline {
+    gap: 26px;
+  }
+  .report-title h3 {
+    font-size: 1.5em;
+  }
+  .report {
+    padding: 1em;
+  }
+  .teams .scenarios {
+    gap: 12px;
+  }
+  .teams .scenarios button {
+    padding: 18px;
+  }
+  .inquiry {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+}
+@media (max-width: 800px) {
+  .teams .split,
+  .teams .benefits,
+  .teams .band .wrap,
+  .teams #faq {
+    max-width: 590px;
+  }
+  .teams h1 {
+    font-size: min(10.65vw, 70px);
+  }
+  .teams .intro > p {
+    max-width: none;
+  }
+  .teams .actions .button {
+    padding-inline: 1em;
+  }
+  .teams .benefits p {
+    max-width: none;
+  }
+  .pilot-grid,
+  .teams .grid.scenarios {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .teams .grid.scenarios {
+    gap: 18px;
+  }
+  .teams .scenarios button {
+    padding: 24px;
+  }
+  .timeline .badge {
+    width: 58px;
+    height: 58px;
+  }
+  .report {
+    padding: 1.35em;
+    font-size: 17px;
+  }
+  .review-stage {
+    padding: 6%;
+    border-radius: 20px;
+  }
+  .custom {
+    flex-direction: column;
+    align-items: start;
+    gap: 22px;
+  }
+}
+@media (max-width: 620px) {
+  .teams {
+    --gutter: 4.9vw;
+  }
+  .brand-section {
+    display: none;
+  }
+  .teams .wordmark {
+    font-size: clamp(10px, 3.26vw, 16px);
+  }
+  .teams .start {
+    font-size: clamp(13px, 3.74vw, 16px);
+    padding-inline: 0.78em;
+  }
+  .teams h1 {
+    font-size: 11.06vw;
+    line-height: 1.07;
+    letter-spacing: -0.036em;
+  }
+  .teams .actions .button {
+    padding-inline: 0.52em;
+  }
+  .teams .intro > p {
+    margin-top: 0.76em;
+    margin-bottom: 1.1em;
+    font-size: clamp(16px, 4.46vw, 20px);
+    line-height: 1.31;
+  }
+  .teams .feedback h2 {
+    font-size: 1.21em;
+  }
+  .teams .feedback p {
+    font-size: 1em;
+  }
+  .teams small {
+    gap: 0.42em;
+    font-size: clamp(12px, 3.68vw, 17px);
+  }
+  .teams .demo {
+    --shadow: 4px 5px var(--shadow-color);
+  }
+  .teams .bar {
+    gap: 0.76em;
+  }
+  .teams .conversation {
+    padding: 0.79em 0.88em 6.25em;
+    row-gap: 0.15em;
+  }
+  .teams .reply {
+    width: 88%;
+  }
+  .teams .feedback {
+    width: 95%;
+    padding: 0.73em 0.83em;
+  }
+  .teams .checks {
+    margin: 0.45em 0;
+    padding-bottom: 0.43em;
+    gap: 0.19em;
+  }
+  .checks li {
+    font-size: 1.05em;
+    gap: 0.5em;
+  }
+  .checks svg {
+    width: 1.38em;
+    height: 1.38em;
+  }
+  .timeline {
+    gap: 28px;
+  }
+  .timeline li {
+    gap: 14px;
+  }
+  .timeline .badge {
+    width: 46px;
+    height: 46px;
+  }
+  .timeline h3 {
+    font-size: 20px;
+  }
+  .timeline p {
+    font-size: 16px;
+  }
+  .review-stage {
+    padding: 5%;
+  }
+  .report {
+    padding: 1em;
+    font-size: 15px;
+  }
+  .report-title {
+    gap: 5px;
+  }
+  .report-title h3 {
+    font-size: 1.4em;
+  }
+  .finding {
+    gap: 0.5em;
+  }
+  #pilot-form:not([hidden]) {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .form-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 13px;
+  }
+  .request {
+    padding: 20px;
+  }
+}
+@media (max-width: 375px) {
+  .teams .toolbar {
+    gap: 6px;
+  }
+  .teams .start {
+    padding-inline: 0.55em;
+  }
+  .teams .actions {
+    font-size: 4.02vw;
+  }
+  .teams .actions .button {
+    padding-inline: 0.34em;
+  }
+  .teams small {
+    font-size: 3.57vw;
+  }
+  .teams .report {
+    font-size: 14px;
+  }
+}

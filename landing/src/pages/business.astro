@@ -1,175 +1,24 @@
 ---
 import Analytics from '@vercel/analytics/astro';
 import { landingAnalyticsProps } from '../lib/analytics';
-import '../styles/global.css';
-import ScrollStacks from '../components/ScrollStacks.astro';
+import Demo from '../components/Demo.astro';
+import Icon from '../components/Icon.astro';
+import MenuBehavior from '../components/MenuBehavior.astro';
+import LandingFooter from '../components/LandingFooter.astro';
+import PilotForm from '../components/PilotForm.astro';
+import { sessions, pilot, questions } from '../business';
+import '../styles/marketing.css';
+import '../styles/business.css';
 
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
-const githubUrl = import.meta.env.LANDING_GITHUB_URL ?? 'https://github.com/lf1up/careersim';
-const linkedinUrl = import.meta.env.LANDING_LINKEDIN_URL?.trim() || '';
-const appUrl = import.meta.env.LANDING_APP_URL ?? 'https://careersim.local/register';
-const simulationsUrl = import.meta.env.LANDING_SIMULATIONS_URL ?? 'https://careersim.local/simulations';
-const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
-const minMessageLength = 20;
-const analyticsProps = landingAnalyticsProps();
-
 const pageUrl = `${siteUrl}/business`;
-const pageTitle = `${siteName} for Business | Custom AI personas for training, support & content`;
+const pageTitle = `${siteName} for Business | AI role-play for sales and support teams`;
 const pageDescription =
-  'Custom AI training simulations, bespoke personas, support practice, and persona-driven content — built on your workflows. Book a pilot call.';
+  'Build AI practice scenarios from customer conversations and score them against your team’s standards. Start with a pilot for one team.';
 // Rendered by the web app (`web/src/app/og/business/route.tsx`).
 const ogImageUrl = `${siteUrl}/og/business`;
 const ogImageAlt = `${siteName} for Business — AI agents grounded in your data`;
-
-const agentFeed = [
-  { agent: 'Support agent', action: 'drafted a reply', target: 'ticket #4821 · refund dispute', badge: 'Queued for review', tone: 'yellow' },
-  { agent: 'Coach agent', action: 'scored a session', target: 'discovery call · new-hire ramp', badge: 'Self-critique passed', tone: 'blue' },
-  { agent: 'Content agent', action: 'drafted a post', target: 'launch notes · in your brand voice', badge: 'Self-critique passed', tone: 'pink' },
-  { agent: 'Support agent', action: 'resolved', target: 'ticket #4790 · password reset', badge: 'Auto-handled · policy match', tone: 'lime' },
-  { agent: 'Assessment agent', action: 'scored a candidate', target: 'rubric: senior sales screen', badge: 'Queued for review', tone: 'accent' },
-  { agent: 'Coach agent', action: 'flagged a pattern', target: 'pricing objection · 4 sessions this week', badge: 'Self-critique passed', tone: 'blue' },
-];
-
-const b2bOfferings = [
-  {
-    number: 'B1',
-    tag: 'Training',
-    emoji: '🎯',
-    title: 'Custom simulations',
-    body: 'Scenarios built around your real workflows — your product, your scripts, your edge cases.',
-    tone: 'yellow',
-    bullets: ['Sales discovery & demos', 'Onboarding & ramp', 'Interview loops'],
-    duration: 'Pilot in weeks',
-  },
-  {
-    number: 'B2',
-    tag: 'Personas',
-    emoji: '🎭',
-    title: 'Bespoke AI personas',
-    body: 'Counterparts modeled on your actual customers and stakeholders — tone, objections, and all.',
-    tone: 'pink',
-    bullets: ['Your ICP & segments', 'Voice + text', 'Calibrated pushback'],
-    duration: 'Tuned per team',
-  },
-  {
-    number: 'B3',
-    tag: 'Support',
-    emoji: '🎧',
-    title: 'Customer support practice',
-    body: 'Escalations, angry tickets, and tricky refunds — reps rehearse the hard conversations safely.',
-    tone: 'blue',
-    bullets: ['Escalation drills', 'Complaint handling', 'Live chat & voice'],
-    duration: 'Unlimited replays',
-  },
-  {
-    number: 'B4',
-    tag: 'Content',
-    emoji: '✍️',
-    title: 'Automated content creation',
-    body: 'Persona-driven content pipelines: posts, scripts, and campaigns written in-character, at scale.',
-    tone: 'lime',
-    bullets: ['Social posts', 'Scripts & narratives', 'Campaign variants'],
-    duration: 'Human-in-the-loop',
-  },
-  {
-    number: 'B5',
-    tag: 'Assessment',
-    emoji: '🏆',
-    title: 'Assessment & certification',
-    body: 'Score candidates and teams against your own rubric — consistent, auditable, bias-checked.',
-    tone: 'accent',
-    bullets: ['Hiring screens', 'Pitch certification', 'Rubric scoring'],
-    duration: 'Exportable reports',
-  },
-  {
-    number: 'B6',
-    tag: 'Platform',
-    emoji: '🧩',
-    title: 'White-label & API',
-    body: 'Embed the simulation engine in your own LMS, academy, or product — your brand, our cast.',
-    tone: 'yellow',
-    bullets: ['REST API', 'SSO & embeds', 'Your branding'],
-    duration: 'Usage-based',
-  },
-];
-
-const b2bSteps = [
-  {
-    number: '01',
-    title: 'Discovery call',
-    body: 'We map your use case, audience, and what "good" looks like.',
-    tone: 'cyan',
-  },
-  {
-    number: '02',
-    title: 'Pilot in weeks',
-    body: 'A tailored simulation and persona pack, live with your team.',
-    tone: 'yellow',
-  },
-  {
-    number: '03',
-    title: 'Scale & measure',
-    body: 'Roll out org-wide with progress tracking and reporting.',
-    tone: 'pink',
-  },
-];
-
-const pilotIncludes = [
-  'One custom simulation track built on your real scenarios',
-  'A bespoke persona pack modeled on your customers or stakeholders',
-  'Scored sessions with rubric-based feedback for every rep',
-  'Weekly review loop with your enablement or L&D lead',
-  'Results readout: completion, score deltas, qualitative notes',
-];
-
-const b2bFaqs = [
-  {
-    emoji: '🧭',
-    question: 'How does an engagement work?',
-    answer:
-      'Every engagement starts with a scoped pilot: one use case, one team, a few weeks. If the pilot proves out, we scale from there — more tracks, more teams, deeper integration.',
-  },
-  {
-    emoji: '🔒',
-    question: 'Where does our data go?',
-    answer:
-      'Your tickets, docs, and playbooks stay in a dedicated vault used only to ground your personas. Nothing is shared across customers, and everything is deleted on request.',
-  },
-  {
-    emoji: '⏱️',
-    question: 'How fast can we start?',
-    answer:
-      'Pilots are measured in weeks, not quarters. After the discovery call we come back with a concrete proposal and timeline for your use case.',
-  },
-  {
-    emoji: '🛠️',
-    question: 'Can it handle our specific use case?',
-    answer:
-      'Very likely — the engine is scenario-agnostic. If your team practices conversations (sales, support, interviews, reviews), we can build it. The discovery call is where we pressure-test fit.',
-  },
-  {
-    emoji: '💬',
-    question: 'What does it cost?',
-    answer:
-      'Every deployment is different, so pricing is covered on the pilot call once we understand scope — no generic rate card.',
-  },
-  {
-    emoji: '🧩',
-    question: 'Who is it for?',
-    answer:
-      'L&D, enablement, and support leads at teams where conversations carry revenue or risk. If your people currently practice on real customers, this is the safer rehearsal room.',
-  },
-];
-
-const useCaseOptions = [
-  { value: 'training', label: 'Training & onboarding' },
-  { value: 'support', label: 'Support practice' },
-  { value: 'content', label: 'Content pipeline' },
-  { value: 'assessment', label: 'Assessment & certification' },
-  { value: 'platform', label: 'White-label / API' },
-  { value: 'other', label: 'Something else' },
-];
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -186,19 +35,21 @@ const jsonLd = {
     {
       '@type': 'FAQPage',
       '@id': `${pageUrl}#faq`,
-      mainEntity: b2bFaqs.map((faq) => ({
+      mainEntity: questions.map(([question, answer]) => ({
         '@type': 'Question',
-        name: faq.question,
-        acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
       })),
     },
   ],
 };
 
-const githubIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.4 3-.405 1.02.005 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg>`;
-const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"></path></svg>`;
+const benefits = [
+  ['message-processing','Custom scenarios','Built from your real conversations.'],
+  ['checklist','Your scoring criteria','You define what good looks like.'],
+  ['chart-bar','Weekly reviews','See where your team needs practice.'],
+] as const;
 ---
-
 <!doctype html>
 <html lang="en">
   <head>
@@ -223,603 +74,122 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
     <meta name="twitter:description" content={pageDescription} />
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="twitter:image:alt" content={ogImageAlt} />
-    <meta name="theme-color" content="#fffdf5" />
+    <meta name="theme-color" content="#cdf8f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    <Analytics {...analyticsProps} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <Analytics {...landingAnalyticsProps()} />
   </head>
-  <body>
-    <header class="site-header">
-      <a class="wordmark" href="/" aria-label={`${siteName} home`}>
-        {siteName}
-        <span class="status-pill">Beta</span>
-      </a>
-
-      <nav class="nav-links" aria-label="Business page sections">
-        <a href="#offerings">Offerings</a>
-        <a href="#how">How it works</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-
-      <div class="header-actions">
-        <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on GitHub`}>
-          <Fragment set:html={githubIcon} />
-        </a>
-        <a class="button button-light header-b2b" href={simulationsUrl}>Simulations</a>
-        <a class="button button-accent header-cta" href="#contact" data-compact="Book pilot">Book pilot call</a>
+  <body class="teams" id="top">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="wrap toolbar">
+        <a class="wordmark" href="/" aria-label="CareerSim home">{siteName}</a>
+        <a href="#top" class="brand-section">Business</a>
+        <nav id="nav" aria-label="Business">
+          <a href="#use-cases">Use cases</a>
+          <a href="#pilot">How it works</a>
+          <a href="#faq">FAQ</a>
+          <a class="business" href="/">For individuals <Icon name="arrow-up-right-bold" size={18}/></a>
+        </nav>
+        <a class="button primary start" href="#contact">Request a pilot</a>
+        <button id="toggle" class="button" aria-controls="nav" aria-label="Toggle menu" aria-expanded="false">
+          <Icon name="list-bold"/><Icon name="x-bold"/>
+        </button>
       </div>
     </header>
-
-    <main>
-      <!-- 1 · Hero -->
-      <section class="hero section-paper" aria-labelledby="hero-title">
-        <div class="hero-copy" data-reveal>
-          <p class="badge"><span class="badge-emoji" aria-hidden="true">🏢</span><span class="badge-text">For teams · Custom builds · Pilot-first</span></p>
-          <h1 id="hero-title">
-            Your team's newest hire is an <span class="hl-yellow">AI agent</span> — <span class="hl-pink">grounded</span> in your data.
-          </h1>
-          <p class="hero-subhead">
-            <span class="pixel-name">{siteName}</span> builds agents that rehearse conversations, answer tickets, and draft content — grounded in your data vault, self-critiqued, and reviewed by your team before anything ships.
-          </p>
-          <div class="hero-actions">
-            <a class="button button-dark" href="#contact">Book pilot call</a>
-            <a class="button button-light" href={simulationsUrl}>Try public simulations</a>
+    <main id="main" tabindex="-1">
+      <div class="hero">
+        <div class="wrap split">
+          <div class="intro">
+            <h1>Train your team<br/><mark>on the calls<Icon name="equals-bold"/></mark><br/>they actually get.</h1>
+            <p>Turn support tickets and sales objections into AI role-plays. Give your team feedback based on your own standards.</p>
+            <div class="actions">
+              <a class="button primary" href="#contact">Request a pilot <Icon name="arrow-right-bold"/></a>
+              <a class="button" href="#pilot">What’s included <Icon name="arrow-down-bold"/></a>
+            </div>
+            <small><Icon name="check-bold"/> One team <span>·</span> One use case <span>·</span> A few weeks</small>
           </div>
-          <ul class="hero-meta" aria-label="Business highlights">
-            <li class="hero-meta-item"><span class="check">✓</span>Pilot live in weeks, not quarters</li>
-            <li class="hero-meta-item"><span class="check">✓</span>Grounded in your tickets, docs &amp; playbooks</li>
-            <li class="hero-meta-item"><span class="check">✓</span>Human review built into every loop</li>
-          </ul>
+          <Demo business />
         </div>
+      </div>
+      <ul class="wrap benefits">
+        {benefits.map(([icon,title,body])=><li><div class="badge"><Icon name={icon}/></div><div><h2>{title}</h2><p>{body}</p></div></li>)}
+      </ul>
 
-        <!-- 2 · Agent activity feed: the workforce doing real work -->
-        <aside class="product-preview agent-feed" aria-label="What your agents are doing right now" data-reveal>
-          <div class="window-bar">
-            <span class="window-dot dot-red"></span>
-            <span class="window-dot dot-yellow"></span>
-            <span class="window-dot dot-green"></span>
-            <span class="session-title">your-team.agents — live</span>
+      <section class="band" id="pilot">
+        <div class="wrap">
+          <h2>What’s in your <em>pilot?</em></h2>
+          <p class="lead">One team. One use case. A few weeks.</p>
+          <div class="pilot-grid">
+            <ol class="timeline">
+              {pilot.map(({name,body,icon})=>(
+                <li><div class="badge"><Icon name={icon}/></div><div><h3>{name}</h3><p>{body}</p></div></li>
+              ))}
+            </ol>
+            <div class="review-stage">
+              {sessions.map((item,index)=>(
+                <article data-review hidden={index!==0} class="report">
+                  <div class="report-title"><h3>Weekly review</h3><span>Example</span></div>
+                  <p>{item.team} team &nbsp;/&nbsp; {item.topic}</p>
+                  <div class="finding"><Icon name="check-circle-fill"/><div><h4>What went well</h4><p>{item.strengths}</p></div></div>
+                  <div class="finding"><Icon name="circle"/><div><h4>What to practice</h4><p>{item.practice}</p></div></div>
+                  <blockquote><Icon name="star-four-fill"/>“{item.tip}”</blockquote>
+                </article>
+              ))}
+            </div>
           </div>
+          <div class="banner">
+            <div><h3>Have a scenario in mind?</h3><p>We’ll reply within two business days.</p></div>
+            <a class="button primary" href="#contact">Request a pilot <Icon name="arrow-right-bold"/></a>
+          </div>
+        </div>
+      </section>
 
-          <div class="agent-feed-body">
-            {agentFeed.map((item) => (
-              <article class="agent-feed-item">
-                <span class={`agent-dot tone-${item.tone}`} aria-hidden="true"></span>
-                <div class="agent-feed-text">
-                  <p class="agent-feed-line">
-                    <strong>{item.agent}</strong> {item.action}
-                  </p>
-                  <p class="agent-feed-target">{item.target}</p>
-                </div>
-                <span class={`agent-badge tone-${item.tone}`}>{item.badge}</span>
-              </article>
+      <section id="use-cases" class="band">
+        <div class="wrap">
+          <h2>What does your team need to practice?</h2>
+          <p class="lead">Choose a situation to see a sample response and how a team lead might score it.</p>
+          <div class="grid scenarios">
+            {sessions.map(({name,team,icon,description})=>(
+              <button data-example={name} aria-controls="demo">
+                <span class="badge"><Icon name={icon} size={30}/></span>
+                <strong>{team}</strong><span>{description}</span>
+                <b>See example <Icon name="arrow-up-right-bold" size={18}/></b>
+              </button>
             ))}
           </div>
-
-          <div class="preview-footer">
-            <span class="left"><span class="live-dot" aria-hidden="true"></span>Agents working · human review on</span>
-            <span class="right">Grounded in your data vault</span>
+          <div class="custom">
+            <div><h3>Need a custom build?</h3><p>Ask about assessments, support automation, content workflows or embedding simulations in your own platform.</p></div>
+            <a class="button" href="#contact" id="custom-link">Discuss a project <Icon name="arrow-down-bold" size={18}/></a>
           </div>
-        </aside>
-      </section>
-
-      <!-- 3 · Offerings -->
-      <section id="offerings" class="for-business section-white scroll-stack" aria-labelledby="offerings-title">
-        <div class="section-heading centered stack-heading">
-          <p class="eyebrow">What we build</p>
-          <h2 id="offerings-title">Bring AI personas to your team.</h2>
-          <p>The same engine that powers the public simulations — custom-built for your workflows, your customers, and your brand voice.</p>
-        </div>
-
-        <div class="card-grid b2b-grid stack-cards" data-reveal-stagger>
-          {b2bOfferings.map((item, index) => (
-            <article class={`use-case-card tone-${item.tone}`} style={`--card-index: ${index}`}>
-              <div class="case-head">
-                <p class="case-number">{item.number}</p>
-                <span class="case-tag">{item.tag}</span>
-              </div>
-              <h3><span aria-hidden="true">{item.emoji}</span> {item.title}</h3>
-              <p>{item.body}</p>
-              <ul class="case-list">
-                {item.bullets.map((b) => <li>{b}</li>)}
-              </ul>
-              <p class="case-meta">
-                <span>{item.duration}</span>
-              </p>
-            </article>
-          ))}
-        </div>
-
-        <!-- 4 · Flow viz -->
-        <div class="flow-viz flow-viz-b2b" data-reveal aria-label="An AI persona embedded in your team: tasks flow from your team, the persona grounds itself in your data vault, critiques its own drafts, and your team reviews the output">
-          <div class="window-bar">
-            <span class="window-dot dot-red"></span>
-            <span class="window-dot dot-yellow"></span>
-            <span class="window-dot dot-green"></span>
-            <span class="session-title">your-team.agents — live</span>
-          </div>
-
-          <div class="flow-node flow-node-team">
-            <span class="flow-node-tag flow-node-tag-bold">Your team</span>
-            <div class="flow-people" aria-hidden="true">
-              <span class="flow-person">👩‍💻</span>
-              <span class="flow-person">👨‍💼</span>
-              <span class="flow-person">🧑‍🔧</span>
-            </div>
-          </div>
-
-          <div class="flow-wire-wrap">
-            <svg class="flow-wire" viewBox="0 0 120 32" fill="none" aria-hidden="true">
-              <line class="flow-dash" x1="0" y1="16" x2="100" y2="16" />
-              <path class="flow-arrow" d="M96 4l18 12-18 12" />
-            </svg>
-            <span class="flow-wire-label">tasks</span>
-          </div>
-
-          <div class="flow-node flow-node-agent">
-            <span class="flow-node-tag flow-node-tag-bold">AI persona</span>
-            <div class="flow-agent-stack">
-              <div class="flow-agent-core">
-                <span class="flow-avatar flow-avatar-agent" aria-hidden="true"><span class="flow-avatar-emoji">🤖</span></span>
-                <span class="flow-typing" aria-hidden="true"><i></i><i></i><i></i></span>
-                <svg class="flow-selfloop" viewBox="0 0 72 40" fill="none" aria-hidden="true">
-                  <path class="flow-dash flow-dash-selfloop" d="M46 10 H52 C64 10 64 34 52 34 H20 C8 34 8 10 20 10 H22" />
-                  <path class="flow-arrow flow-arrow-selfloop" d="M26 5l12 5-12 5" />
-                </svg>
-                <span class="flow-selfloop-label">self-critique &amp; reflection</span>
-              </div>
-              <svg class="flow-vault-wire" viewBox="0 0 24 40" fill="none" aria-hidden="true">
-                <line class="flow-dash" x1="12" y1="40" x2="12" y2="12" />
-                <path class="flow-arrow" d="M5 14l7-10 7 10" />
-              </svg>
-              <div class="flow-vault">
-                <span class="flow-vault-docs" aria-hidden="true">
-                  <span class="flow-doc"></span>
-                  <span class="flow-doc"></span>
-                  <span class="flow-doc is-locked">
-                    <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-                      <rect x="2" y="5" width="8" height="6" fill="currentColor" />
-                      <path d="M4 5V3.5a2 2 0 0 1 4 0V5" fill="none" stroke="currentColor" stroke-width="1.6" />
-                    </svg>
-                  </span>
-                </span>
-                <span class="flow-vault-tag">Your data vault</span>
-                <span class="flow-vault-sub">tickets · docs · playbooks</span>
-                <span class="flow-vault-wire-label">grounded in your data</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flow-wire-wrap">
-            <svg class="flow-wire" viewBox="0 0 120 32" fill="none" aria-hidden="true">
-              <line class="flow-dash flow-dash-late" x1="0" y1="16" x2="100" y2="16" />
-              <path class="flow-arrow" d="M96 4l18 12-18 12" />
-            </svg>
-            <span class="flow-wire-label">drafts &amp; replies</span>
-          </div>
-
-          <div class="flow-node flow-node-output">
-            <span class="flow-node-tag flow-node-tag-bold">Output</span>
-            <div class="flow-chips">
-              <span class="flow-chip">handled ticket</span>
-              <span class="flow-chip">draft post</span>
-              <span class="flow-chip">scored session</span>
-            </div>
-          </div>
-
-          <span class="flow-review-label">review &amp; feedback</span>
-          <svg class="flow-review-arc" viewBox="0 0 1000 72" preserveAspectRatio="none" fill="none" aria-hidden="true">
-            <path class="flow-dash flow-dash-review" d="M985 58 V28 C985 14 900 10 500 10 C100 10 15 14 15 28 V58" />
-            <path class="flow-arrow" d="M3 48l12 16 12-16" />
-          </svg>
-          <svg class="flow-review-return" viewBox="0 0 160 48" fill="none" aria-hidden="true">
-            <path class="flow-dash flow-dash-review" d="M140 6 V34 H20 V14" />
-            <path class="flow-arrow" d="M12 20l8-14 8 14" />
-          </svg>
         </div>
       </section>
 
-      <!-- 5 · How it works + pilot -->
-      <section id="how" class="for-business section-paper" aria-labelledby="how-title">
-        <div class="section-heading centered" data-reveal>
-          <p class="eyebrow">How it works</p>
-          <h2 id="how-title">From discovery call to working pilot.</h2>
-          <p>No procurement maze, no year-long rollout. One scoped pilot proves the value before you commit to anything bigger.</p>
-        </div>
-
-        <div class="b2b-steps" data-reveal-stagger>
-          {b2bSteps.map((step) => (
-            <article class={`step-card step-card-${step.tone}`}>
-              <span class="step-number" aria-hidden="true">{step.number}</span>
-              <div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <div id="pilot" class="cta-panel b2b-cta" data-reveal>
-          <span class="countdown"><strong>PILOT</strong> · one team · a few weeks</span>
-          <h2 id="pilot-title">What pilot includes.</h2>
-          <ul class="pilot-list">
-            {pilotIncludes.map((item) => (
-              <li><span class="check">✓</span>{item}</li>
-            ))}
-          </ul>
-          <div class="cta-actions">
-            <a class="button button-dark" href="#contact">Book pilot call</a>
-          </div>
-        </div>
-
-        <div class="flow-viz" data-reveal aria-label="Practice loop: you send a message, the persona responds, you get scored feedback">
-                  <div class="window-bar">
-                    <span class="window-dot dot-red"></span>
-                    <span class="window-dot dot-yellow"></span>
-                    <span class="window-dot dot-green"></span>
-                    <span class="session-title">practice.session — live</span>
-                  </div>
-        
-                  <div class="flow-node flow-node-user">
-                    <span class="flow-node-tag flow-node-tag-bold">You</span>
-                    <span class="flow-bubble flow-bubble-user">“I’d like to discuss the package…”</span>
-                  </div>
-        
-                  <svg class="flow-wire" viewBox="0 0 120 32" fill="none" aria-hidden="true">
-                    <line class="flow-dash" x1="0" y1="16" x2="100" y2="16" />
-                    <path class="flow-arrow" d="M96 4l18 12-18 12" />
-                  </svg>
-        
-                  <div class="flow-node flow-node-persona">
-                    <span class="flow-node-tag flow-node-tag-bold">Brenda · HR</span>
-                    <img
-                      class="flow-avatar flow-avatar-img"
-                      src="/avatars/brenda-vance-hr-manager.png"
-                      alt="Brenda Vance — HR manager persona"
-                      width="96"
-                      height="96"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span class="flow-typing" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <svg class="flow-loop" viewBox="0 0 220 44" fill="none" aria-hidden="true">
-                      <path class="flow-dash flow-dash-loop" d="M210 6 V34 M210 6 H12 V24" />
-                      <path class="flow-arrow" d="M2 24l10 14 10-14" />
-                    </svg>
-                    <span class="flow-loop-label">reply loop</span>
-                  </div>
-        
-                  <svg class="flow-wire" viewBox="0 0 120 32" fill="none" aria-hidden="true">
-                    <line class="flow-dash flow-dash-late" x1="0" y1="16" x2="100" y2="16" />
-                    <path class="flow-arrow" d="M96 4l18 12-18 12" />
-                  </svg>
-        
-                  <div class="flow-node flow-node-score">
-                    <span class="flow-node-tag flow-node-tag-bold">Feedback</span>
-                    <span class="flow-bar"><span class="flow-bar-label">Clarity</span><span class="flow-bar-track"><span class="flow-bar-fill is-teal" style="--score: 86%"></span></span><span class="flow-bar-value">86</span></span>
-                    <span class="flow-bar"><span class="flow-bar-label">Evidence</span><span class="flow-bar-track"><span class="flow-bar-fill is-yellow" style="--score: 91%"></span></span><span class="flow-bar-value">91</span></span>
-                    <span class="flow-bar"><span class="flow-bar-label">Tone</span><span class="flow-bar-track"><span class="flow-bar-fill is-pink" style="--score: 74%"></span></span><span class="flow-bar-value">74</span></span>
-                  </div>
-                </div>
+      <section id="faq" class="band wrap">
+        <h2>Frequently asked questions</h2>
+        <div>{questions.map(([question,answer])=>(
+          <details><summary>{question}<Icon name="plus-bold"/></summary><p>{answer}</p></details>
+        ))}</div>
       </section>
-
-      <!-- 6 · B2B mini-FAQ -->
-      <section id="faq" class="for-business section-white" aria-labelledby="faq-title">
-        <div class="section-heading centered" data-reveal>
-          <p class="eyebrow">Questions teams ask</p>
-          <h2 id="faq-title">Before the call.</h2>
-        </div>
-
-        <div class="faq-grid" data-reveal-stagger>
-          {b2bFaqs.map((item) => (
-            <article class="faq-card">
-              <h3>
-                <span class="faq-emoji" aria-hidden="true">{item.emoji}</span>
-                <span class="faq-question-text">{item.question}</span>
-              </h3>
-              <p>{item.answer}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <!-- 7 · Contact + footer (same dark shell as the homepage CTA) -->
-      <section id="contact" class="cta-section" aria-labelledby="contact-title">
-        <div class="section-heading centered" data-reveal>
-          <p class="eyebrow">Book a pilot call</p>
-          <h2 id="contact-title">Tell us about your use case.</h2>
-          <p>We reply within two business days with a pilot proposal. Everything you share stays between us.</p>
-        </div>
-
-        <div class="contact-wrap" data-reveal>
-          <form
-            id="business-contact-form"
-            class="contact-form"
-            method="post"
-            action="/api/contact"
-            data-endpoint="/api/contact"
-            data-challenge-endpoint="/api/altcha-challenge"
-            novalidate
-          >
-            <div class="form-row">
-              <label class="form-field">
-                <span class="form-label">Name</span>
-                <input class="form-input" type="text" name="name" autocomplete="name" required maxlength="120" placeholder="Ada Lovelace" />
-              </label>
-              <label class="form-field">
-                <span class="form-label">Work email</span>
-                <input class="form-input" type="email" name="email" autocomplete="email" required maxlength="254" placeholder="ada@company.com" />
-              </label>
-            </div>
-
-            <div class="form-row">
-              <label class="form-field">
-                <span class="form-label">Company</span>
-                <input class="form-input" type="text" name="company" autocomplete="organization" required maxlength="160" placeholder="Analytical Engines Ltd" />
-              </label>
-              <label class="form-field">
-                <span class="form-label">Use case</span>
-                <span class="form-select-wrap">
-                  <select class="form-input form-select" name="useCase" required>
-                    {useCaseOptions.map((opt) => (
-                      <option value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </span>
-              </label>
-            </div>
-
-            <div class="form-field">
-              <label class="form-label" for="business-contact-message">What are you trying to achieve?</label>
-              <textarea
-                id="business-contact-message"
-                class="form-input form-textarea"
-                name="message"
-                rows="5"
-                required
-                minlength={minMessageLength}
-                maxlength="4000"
-                aria-describedby="business-contact-message-hint"
-                placeholder="Team size, the conversations you want to rehearse, current tooling, timeline…"
-              ></textarea>
-              <p id="business-contact-message-hint" class="form-status" role="status">At least {minMessageLength} characters.</p>
-            </div>
-
-            <!-- Honeypot: invisible to humans, irresistible to bots -->
-            <div class="form-hp" aria-hidden="true">
-              <label>
-                Website
-                <input type="text" name="website" tabindex="-1" autocomplete="off" />
-              </label>
-            </div>
-
-            <!-- Altcha proof-of-work widget (no-JS visitors fall back to email) -->
-            <altcha-widget
-              class="contact-altcha"
-              challenge="/api/altcha-challenge"
-              name="altcha"
-              hidefooter
-            ></altcha-widget>
-
-            <p class="form-status" data-form-status role="status" aria-live="polite"></p>
-
-            <div class="cta-actions">
-              <button class="button button-dark" type="submit">Send inquiry</button>
-            </div>
-            <p class="form-alt">
-              Prefer email? <a href={`mailto:${contactEmail}?subject=${encodeURIComponent('B2B pilot inquiry')}`}>{contactEmail}</a>
-            </p>
-          </form>
-
-          <div class="contact-success" data-contact-success hidden tabindex="-1" role="status" aria-live="polite">
-            <span class="contact-success-emoji" aria-hidden="true">📬</span>
-            <h3>Inquiry sent.</h3>
-            <p>Thanks — we reply within two business days with a pilot proposal. Talk soon.</p>
-          </div>
-        </div>
-
-        <footer class="site-footer">
-          <div class="footer-brand">
-            <a class="footer-wordmark" href="/" aria-label={`${siteName} home`}>{siteName}</a>
-            <p class="footer-blurb">An AI career simulator for the conversations that actually move the needle — interviews, negotiations, 1:1s.</p>
-            <div class="footer-socials">
-              <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on GitHub`}>
-                <Fragment set:html={githubIcon} />
-              </a>
-              {linkedinUrl ? (
-                <a class="icon-button" href={linkedinUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on LinkedIn`}>
-                  <Fragment set:html={linkedinIcon} />
-                </a>
-              ) : null}
-            </div>
-          </div>
-
-          <div class="footer-col">
-            <h4>Product</h4>
-            <ul>
-              <li><a href="/">Home</a></li>
-              <li><a href={simulationsUrl}>Public simulations</a></li>
-              <li><a href="#offerings">Offerings</a></li>
-              <li><a href="#faq">FAQ</a></li>
-            </ul>
-          </div>
-          <div class="footer-col">
-            <h4>Resources</h4>
-            <ul>
-              <li><a href={githubUrl}>GitHub</a></li>
-              {linkedinUrl ? <li><a href={linkedinUrl}>LinkedIn</a></li> : null}
-              <li><a href={new URL('/contact', appUrl).href}>Contact</a></li>
-            </ul>
-          </div>
-          <div class="footer-col">
-            <h4>Legal</h4>
-            <ul>
-              <li><a href="/privacy">Privacy</a></li>
-              <li><a href="/terms">Terms</a></li>
-              <li><a href="/security">Security</a></li>
-            </ul>
-          </div>
-        </footer>
-
-        <div class="footer-bottom">
-          <span>© 2026 {siteName} · All rights reserved</span>
-          <span>Built with care · <a href={`mailto:${contactEmail}`}>{contactEmail}</a></span>
-        </div>
-      </section>
+      <PilotForm/>
     </main>
-
-    <ScrollStacks />
-
+    <div class="bottom"><div class="wrap"><LandingFooter isBusiness/></div></div>
+    <MenuBehavior/>
     <script>
-      import 'altcha';
-    </script>
-
-    <script is:inline>
-      (() => {
-        // Reveal-on-scroll (same pattern as the homepage).
-        if (typeof window === 'undefined' || !('IntersectionObserver' in window)) {
-          document.querySelectorAll('[data-reveal], [data-reveal-stagger]').forEach((el) => {
-            el.classList.add('is-visible');
-          });
-        } else {
-          const io = new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                if (entry.isIntersecting) {
-                  entry.target.classList.add('is-visible');
-                  io.unobserve(entry.target);
-                }
-              }
-            },
-            { threshold: 0.1, rootMargin: '0px 0px -40px 0px' },
-          );
-          document.querySelectorAll('[data-reveal], [data-reveal-stagger]').forEach((el) => {
-            io.observe(el);
-          });
-        }
-
-        // Scroll-spy (same pattern as the homepage): highlight the nav
-        // link whose section owns the viewport.
-        const navLinks = Array.from(
-          document.querySelectorAll('.nav-links a[href^="#"]'),
-        );
-        if (navLinks.length > 0 && 'IntersectionObserver' in window) {
-          const setActive = (id) => {
-            for (const link of navLinks) {
-              const isActive = link.hash === `#${id}`;
-              link.classList.toggle('is-active', isActive);
-              if (isActive) {
-                link.setAttribute('aria-current', 'true');
-              } else {
-                link.removeAttribute('aria-current');
-              }
-            }
-          };
-
-          const sections = navLinks
-            .map((link) => document.getElementById(link.hash.slice(1)))
-            .filter(Boolean);
-
-          // IO callbacks only carry *changed* entries — track the full
-          // intersecting set across callbacks, then highlight the topmost.
-          const inBand = new Set();
-          const scrollSpy = new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                if (entry.isIntersecting) {
-                  inBand.add(entry.target);
-                } else {
-                  inBand.delete(entry.target);
-                }
-              }
-              if (inBand.size > 0) {
-                const topMost = Array.from(inBand).reduce((a, b) =>
-                  a.getBoundingClientRect().top <= b.getBoundingClientRect().top ? a : b,
-                );
-                setActive(topMost.id);
-              }
-            },
-            // Single header-height band just under the sticky header.
-            { rootMargin: '-96px 0px -66% 0px', threshold: 0 },
-          );
-
-          sections.forEach((section) => scrollSpy.observe(section));
-        }
-
-        // Contact form: fetch submit + inline status.
-        const form = document.getElementById('business-contact-form');
-        if (!form) return;
-        const status = form.querySelector('[data-form-status]');
-        const success = document.querySelector('[data-contact-success]');
-        const submitBtn = form.querySelector('button[type="submit"]');
-        const message = form.querySelector('#business-contact-message');
-        const messageHint = form.querySelector('#business-contact-message-hint');
-        const minimumHint = messageHint.textContent;
-
-        const validateMessage = () => {
-          const tooShort = message.value.trim().length < message.minLength;
-          const error = tooShort ? `Enter at least ${message.minLength} characters.` : '';
-          message.setCustomValidity(error);
-          if (tooShort) {
-            message.setAttribute('aria-invalid', 'true');
-          } else {
-            message.removeAttribute('aria-invalid');
-          }
-          const hint = error || minimumHint;
-          if (messageHint.textContent !== hint) messageHint.textContent = hint;
-          messageHint.dataset.kind = tooShort ? 'error' : '';
-        };
-
-        message.addEventListener('input', () => {
-          if (message.hasAttribute('aria-invalid')) validateMessage();
+      const links = document.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]');
+      const sections = Array.from(links, a => document.querySelector(a.hash)!);
+      const trackSection = () => {
+        const current = sections.findIndex(section => {
+          const rect = section.getBoundingClientRect();
+          return rect.top <= 110 && rect.bottom > 110;
         });
-
-        const setStatus = (message, kind) => {
-          if (!status) return;
-          status.textContent = message;
-          status.dataset.kind = kind || '';
-        };
-
-        form.addEventListener('submit', async (event) => {
-          event.preventDefault();
-          validateMessage();
-          if (!form.reportValidity()) return;
-
-          setStatus('', '');
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'Sending…';
-
-          try {
-            const response = await fetch(form.dataset.endpoint, {
-              method: 'POST',
-              body: new FormData(form),
-            });
-
-            if (response.ok) {
-              form.hidden = true;
-              if (success) {
-                success.hidden = false;
-                success.focus({ preventScroll: true });
-                success.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-              }
-              return;
-            }
-
-            let detail = 'Something went wrong — please try again, or email us directly.';
-            try {
-              const body = await response.json();
-              if (body && typeof body.error === 'string') detail = body.error;
-            } catch (_err) { /* keep default */ }
-            setStatus(detail, 'error');
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send inquiry';
-          } catch (_err) {
-            setStatus('Network error — check your connection and try again.', 'error');
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send inquiry';
-          }
+        links.forEach((link,index) => {
+          if(index === current) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
         });
-      })();
+      };
+      trackSection();
+      window.addEventListener('scroll',trackSection,{passive:true});
     </script>
   </body>
 </html>
