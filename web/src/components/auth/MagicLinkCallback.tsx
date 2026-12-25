@@ -1,8 +1,10 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from '@/components/layout/LocalizedLink';
+import { useSearchParams } from 'next/navigation';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -16,7 +18,8 @@ type Status =
   | { kind: 'error'; message: string };
 
 export const MagicLinkCallback: React.FC = () => {
-  const router = useRouter();
+  const t = useTranslate();
+  const router = useLocalizedRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   const nextRaw = searchParams.get('next');
@@ -46,45 +49,45 @@ export const MagicLinkCallback: React.FC = () => {
           message:
             err instanceof Error
               ? err.message
-              : 'This sign-in link is invalid or expired.',
+              : t("This sign-in link is invalid or expired."),
         });
       }
     })();
-  }, [token, consumeMagicLink, router, nextRaw]);
+  }, [token, consumeMagicLink, router, nextRaw, t]);
 
   return (
     <div className="min-h-full flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <RetroCard
-          title={<span className="font-retro tracking-wider2">SIGNING YOU IN</span>}
+          title={<span className="font-retro tracking-wider2">{t("SIGNING YOU IN")}</span>}
         >
           {status.kind === 'loading' && (
             <div className="flex items-center gap-3 text-sm font-monoRetro text-retro-ink dark:text-retro-ink-dark">
               <LoadingSpinner size="sm" />
-              <span>Exchanging your link for a session…</span>
+              <span>{t("Exchanging your link for a session…")}</span>
             </div>
           )}
 
           {status.kind === 'success' && (
             <div className="space-y-3">
-              <RetroAlert tone="success" title="Signed in">
-                Redirecting you to the app…
+              <RetroAlert tone="success" title={t("Signed in")}>
+                {t("Redirecting you to the app…")}
               </RetroAlert>
             </div>
           )}
 
           {status.kind === 'error' && (
             <div className="space-y-4">
-              <RetroAlert tone="error" title="Can't sign you in">
+              <RetroAlert tone="error" title={t("Can't sign you in")}>
                 {status.message}
               </RetroAlert>
               <div className="flex gap-3">
                 <Link href="/login" className="flex-1">
-                  <Button className="w-full">Back to sign in</Button>
+                  <Button className="w-full">{t("Back to sign in")}</Button>
                 </Link>
                 <Link href="/register" className="flex-1">
                   <Button variant="outline" className="w-full">
-                    Create an account
+                    {t("Create an account")}
                   </Button>
                 </Link>
               </div>

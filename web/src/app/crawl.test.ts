@@ -17,8 +17,8 @@ import { absoluteUrl } from '@/lib/seo';
 import sitemap from './sitemap';
 import robots from './robots';
 import { GET as llms } from './llms.txt/route';
-import { metadata as contactMetadata } from './(public)/contact/page';
-import { metadata as pricingMetadata } from './(public)/pricing/page';
+import { generateMetadata as contactMetadata } from './[locale]/(public)/contact/page';
+import { generateMetadata as pricingMetadata } from './[locale]/(public)/pricing/page';
 import { POST as publishWebhook } from './api/revalidate/route';
 
 beforeEach(() => {
@@ -71,7 +71,7 @@ it.each([false, true])('only advertises landing pages when the landing proxy is 
   vi.stubEnv('LANDING_ORIGIN', landing ? 'http://landing.internal' : '');
   const urls = (await sitemap()).map(entry => entry.url);
   const text = await (await llms()).text();
-  for (const path of ['/', '/business', '/privacy', '/terms', '/security']) {
+  for (const path of ['/', '/business', '/ru/business', '/privacy', '/ru/privacy', '/terms', '/ru/terms', '/security', '/ru/security']) {
     expect(urls.includes(absoluteUrl(path))).toBe(landing);
   }
   expect(text.includes(absoluteUrl('/business'))).toBe(landing);
@@ -101,9 +101,13 @@ it('deduplicates canonical URLs and uses known publication dates instead of gene
   expect(entries.filter(entry => !entry.url.endsWith('/career-advice') && !entry.url.endsWith('/older-post')).every(entry => entry.lastModified === undefined)).toBe(true);
 });
 
-it('gives Contact and Pricing their own canonical URLs', () => {
-  expect(contactMetadata.alternates?.canonical).toBe(absoluteUrl('/contact'));
-  expect(pricingMetadata.alternates?.canonical).toBe(absoluteUrl('/pricing'));
+it('gives Contact and Pricing their own canonical URLs', async () => {
+  const english = { params: Promise.resolve({ locale: 'en' }) };
+  const russian = { params: Promise.resolve({ locale: 'ru' }) };
+  expect((await contactMetadata(english)).alternates?.canonical).toBe(absoluteUrl('/contact'));
+  expect((await pricingMetadata(english)).alternates?.canonical).toBe(absoluteUrl('/pricing'));
+  expect((await contactMetadata(russian)).alternates?.canonical).toBe(absoluteUrl('/ru/contact'));
+  expect((await pricingMetadata(russian)).alternates?.canonical).toBe(absoluteUrl('/ru/pricing'));
 });
 
 it('does not advertise blog routes before Ghost is configured', async () => {
@@ -124,7 +128,7 @@ it('classifies every current page route as public, private, or dynamic public co
   const files = readdirSync(new URL('.', import.meta.url), { recursive: true });
   for (const file of files) {
     if (typeof file !== 'string' || !/(^|\/)page\.tsx$/.test(file)) continue;
-    const route = '/' + file.split('/').slice(0, -1).filter(part => !part.startsWith('(')).join('/');
+    const route = '/' + file.split('/').slice(0, -1).filter(part => !part.startsWith('(') && part !== '[locale]').join('/');
     expect(publicPaths.has(route) || privatePrefixes.some(prefix => route === prefix || route.startsWith(prefix + '/')), `Unclassified page route: ${route}`).toBe(true);
   }
 });

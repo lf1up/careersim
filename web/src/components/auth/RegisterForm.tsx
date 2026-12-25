@@ -1,8 +1,10 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from '@/components/layout/LocalizedLink';
+import { useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,6 +24,7 @@ type Step =
   | { kind: 'verify'; email: string };
 
 export const RegisterForm: React.FC = () => {
+  const t = useTranslate();
   const [mode, setMode] = useState<Mode>('email-link');
   const [step, setStep] = useState<Step>({ kind: 'form' });
 
@@ -41,7 +44,7 @@ export const RegisterForm: React.FC = () => {
   const altchaRef = useRef<AltchaHandle | null>(null);
 
   const { register, verifyEmail, resendVerification } = useAuth();
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get('next'), '/dashboard');
   const loginHref = `/login?next=${encodeURIComponent(nextPath)}`;
@@ -52,18 +55,18 @@ export const RegisterForm: React.FC = () => {
 
     if (mode === 'password') {
       if (password !== confirmPassword) {
-        setPasswordError('Passwords do not match');
+        setPasswordError(t("Passwords do not match"));
         return;
       }
       if (password.length < 8) {
-        setPasswordError('Password must be at least 8 characters');
+        setPasswordError(t("Password must be at least 8 characters"));
         return;
       }
       setPasswordError(null);
     }
 
     if (!altcha) {
-      setFormError(new Error('Please complete the human-check above before continuing.'));
+      setFormError(new Error(t("Please complete the human-check above before continuing.")));
       return;
     }
 
@@ -76,7 +79,7 @@ export const RegisterForm: React.FC = () => {
       );
       setStep({ kind: 'verify', email: pendingEmail });
     } catch (err) {
-      setFormError(err ?? new Error('Registration failed'));
+      setFormError(err ?? new Error(t("Registration failed")));
       // Altcha payloads are single-use; reset so the user can re-verify.
       setAltcha(null);
       altchaRef.current?.reset();
@@ -118,10 +121,10 @@ export const RegisterForm: React.FC = () => {
       <div className="w-full max-w-md">
         <AuthBackLink />
         <RetroCard
-          title={<span className="font-retro tracking-wider2">CREATE ACCOUNT</span>}
+          title={<span className="font-retro tracking-wider2">{t("CREATE ACCOUNT")}</span>}
           subtitle={
             <span className="text-secondary-600 dark:text-secondary-400">
-              Already a member?{' '}
+              {t("Already a member?")}{' '}
               <Link href={loginHref} className="underline text-primary-600 dark:text-primary-400">
                 sign in
               </Link>
@@ -130,26 +133,26 @@ export const RegisterForm: React.FC = () => {
         >
           <div
             role="tablist"
-            aria-label="Registration method"
+            aria-label={t("Registration method")}
             className="grid grid-cols-2 gap-0 border-2 border-black dark:border-retro-ink-dark shadow-retro-2 dark:shadow-retro-dark-2 mb-5"
           >
             <TabButton
               active={mode === 'email-link'}
               onClick={() => setMode('email-link')}
             >
-              Email link
+              {t("Email link")}
             </TabButton>
             <TabButton
               active={mode === 'password'}
               onClick={() => setMode('password')}
             >
-              With password
+              {t("With password")}
             </TabButton>
           </div>
 
           <form className="space-y-4" onSubmit={handleSubmit}>
             <RetroInput
-              label="Email address"
+              label={t("Email address")}
               name="email"
               type="email"
               autoComplete="email"
@@ -161,7 +164,7 @@ export const RegisterForm: React.FC = () => {
             {mode === 'password' && (
               <>
                 <RetroInput
-                  label="Password"
+                  label={t("Password")}
                   name="password"
                   type="password"
                   autoComplete="new-password"
@@ -175,7 +178,7 @@ export const RegisterForm: React.FC = () => {
                   hint="Minimum 8 characters"
                 />
                 <RetroInput
-                  label="Confirm password"
+                  label={t("Confirm password")}
                   name="confirmPassword"
                   type="password"
                   autoComplete="new-password"
@@ -193,8 +196,7 @@ export const RegisterForm: React.FC = () => {
 
             {mode === 'email-link' && (
               <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                We&apos;ll email you a 6-digit code to finish creating your account.
-                You can set a password later from your profile settings.
+                {t("We'll email you a 6-digit code to finish creating your account. You can set a password later from your profile settings.")}
               </p>
             )}
 
@@ -204,7 +206,7 @@ export const RegisterForm: React.FC = () => {
               onReset={() => setAltcha(null)}
             />
 
-            <FormErrorAlert error={formError} fallbackTitle="Registration failed" />
+            <FormErrorAlert error={formError} fallbackTitle={t("Registration failed")} />
 
             <Button
               type="submit"
@@ -212,7 +214,7 @@ export const RegisterForm: React.FC = () => {
               isLoading={isSubmitting}
               disabled={!altcha}
             >
-              {mode === 'password' ? 'Create account' : 'Email me a code'}
+              {mode === 'password' ? t("Create account") : t("Email me a code")}
             </Button>
           </form>
         </RetroCard>

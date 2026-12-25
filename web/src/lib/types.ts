@@ -158,6 +158,7 @@ export interface GoalProgress {
 }
 
 export interface SessionDetail {
+  practice_locale?: 'en' | 'ru';
   assessment_mode?: 'open' | 'practice';
   evaluation_pending?: boolean;
   participants?: SessionParticipant[];
@@ -174,6 +175,7 @@ export interface SessionDetail {
 }
 
 export interface SessionSummary {
+  practice_locale?: 'en' | 'ru';
   id: string;
   simulation_slug: string;
   /** Title from the session snapshot. Null when the snapshot has none. */

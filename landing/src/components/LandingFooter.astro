@@ -1,9 +1,16 @@
 ---
+import LanguageMenu from './LanguageMenu.astro';
+
 interface Props {
   isHomepage?: boolean;
+  locale?: 'en' | 'ru';
+  englishPath?: string;
+  russianPath?: string;
 }
 
-const { isHomepage = false } = Astro.props;
+const { isHomepage = false, locale = 'en', englishPath, russianPath } = Astro.props;
+const ru = locale === 'ru';
+const t = (en: string, translated: string) => ru ? translated : en;
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
 const githubUrl = import.meta.env.LANDING_GITHUB_URL ?? 'https://github.com/lf1up/careersim';
@@ -13,29 +20,31 @@ const simulationsUrl = import.meta.env.LANDING_SIMULATIONS_URL ?? 'https://caree
 const pricingEnabled = ['true', '1'].includes(import.meta.env.LANDING_PRICING_ENABLED ?? '');
 const blogUrl = import.meta.env.LANDING_BLOG_URL?.trim() || '';
 const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
+const businessPath = ru ? '/ru/business' : '/business';
+const homePath = ru ? '/ru' : '/';
 const homeSectionHref = (section: string) =>
-  isHomepage ? `#${section}` : new URL(`/#${section}`, siteUrl).href;
+  isHomepage ? `#${section}` : new URL(`${homePath}#${section}`, siteUrl).href;
 
 const footerLinks = {
   product: [
-    { label: 'Simulations', href: simulationsUrl },
-    ...(pricingEnabled ? [{ label: 'Pricing', href: new URL('/pricing', appUrl).href }] : []),
-    ...(blogUrl ? [{ label: 'Blog', href: blogUrl }] : []),
-    { label: 'How it works', href: homeSectionHref('how-it-works') },
-    { label: 'Personas', href: homeSectionHref('personas') },
-    { label: 'For business', href: isHomepage ? '/business' : new URL('/business', siteUrl).href },
-    { label: 'FAQ', href: homeSectionHref('faq') },
+    { label: t('Simulations', 'Симуляции'), href: ru ? new URL('/ru/simulations', simulationsUrl).href : simulationsUrl },
+    ...(pricingEnabled ? [{ label: t('Pricing', 'Тарифы'), href: new URL(ru ? '/ru/pricing' : '/pricing', appUrl).href }] : []),
+    ...(blogUrl ? [{ label: t('Blog', 'Блог (на английском)'), href: blogUrl }] : []),
+    { label: t('How it works', 'Как это работает'), href: homeSectionHref('how-it-works') },
+    { label: t('Personas', 'Собеседники'), href: homeSectionHref('personas') },
+    { label: t('For business', 'Для бизнеса'), href: isHomepage ? businessPath : new URL(businessPath, siteUrl).href },
+    { label: t('FAQ', 'Частые вопросы'), href: homeSectionHref('faq') },
   ],
   resources: [
     { label: 'GitHub', href: githubUrl },
     ...(linkedinUrl ? [{ label: 'LinkedIn', href: linkedinUrl }] : []),
-    { label: 'Public roadmap', href: githubUrl },
-    { label: 'Contact', href: new URL('/contact', appUrl).href },
+    { label: t('Public roadmap', 'Планы проекта'), href: githubUrl },
+    { label: t('Contact', 'Контакты'), href: new URL(ru ? '/ru/contact' : '/contact', appUrl).href },
   ],
   legal: [
-    { label: 'Privacy', href: '/privacy' },
-    { label: 'Terms', href: '/terms' },
-    { label: 'Security', href: '/security' },
+    { label: t('Privacy', 'Конфиденциальность'), href: t('/privacy', '/ru/privacy') },
+    { label: t('Terms', 'Условия'), href: t('/terms', '/ru/terms') },
+    { label: t('Security', 'Безопасность'), href: t('/security', '/ru/security') },
   ],
 };
 
@@ -45,22 +54,23 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
 
 <footer class="site-footer">
   <div class="footer-brand">
-    <a class="footer-wordmark" href={siteUrl} aria-label={`${siteName} home`}>{siteName}</a>
-    <p class="footer-blurb">An AI career simulator for the conversations that actually move the needle — interviews, negotiations, 1:1s.</p>
+    <a class="footer-wordmark" href={ru ? new URL('/ru', siteUrl).href : siteUrl} aria-label={t(`${siteName} home`, `${siteName}, главная`)}>{siteName}</a>
+    <p class="footer-blurb">{t('An AI career simulator for the conversations that actually move the needle — interviews, negotiations, 1:1s.', 'Тренажёр с ИИ для собеседований, переговоров и рабочих встреч один на один.')}</p>
     <div class="footer-socials">
-      <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on GitHub`}>
+      <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={t(`View ${siteName} on GitHub`, `${siteName} на GitHub`)}>
         <Fragment set:html={githubIcon} />
       </a>
       {linkedinUrl ? (
-        <a class="icon-button" href={linkedinUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on LinkedIn`}>
+        <a class="icon-button" href={linkedinUrl} target="_blank" rel="noreferrer" aria-label={t(`View ${siteName} on LinkedIn`, `${siteName} на LinkedIn`)}>
           <Fragment set:html={linkedinIcon} />
         </a>
       ) : null}
     </div>
+    <LanguageMenu {locale} {isHomepage} {englishPath} {russianPath} />
   </div>
 
   <div class="footer-col">
-    <h4>Product</h4>
+    <h4>{t('Product', 'Продукт')}</h4>
     <ul>
       {footerLinks.product.map((link) => (
         <li><a href={link.href}>{link.label}</a></li>
@@ -68,7 +78,7 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
     </ul>
   </div>
   <div class="footer-col">
-    <h4>Resources</h4>
+    <h4>{t('Resources', 'Ресурсы')}</h4>
     <ul>
       {footerLinks.resources.map((link) => (
         <li><a href={link.href}>{link.label}</a></li>
@@ -76,7 +86,7 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
     </ul>
   </div>
   <div class="footer-col">
-    <h4>Legal</h4>
+    <h4>{t('Legal', 'Документы')}</h4>
     <ul>
       {footerLinks.legal.map((link) => (
         <li><a href={link.href}>{link.label}</a></li>
@@ -86,6 +96,6 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
 </footer>
 
 <div class="footer-bottom">
-  <span>© {new Date().getFullYear()} {siteName} · All rights reserved</span>
-  <span>Built with care · <a href={`mailto:${contactEmail}`}>{contactEmail}</a></span>
+  <span>© {new Date().getFullYear()} {siteName} · {t('All rights reserved', 'Все права защищены')}</span>
+  <span>{t('Built with care', 'Обратная связь')} · <a href={`mailto:${contactEmail}`}>{contactEmail}</a></span>
 </div>

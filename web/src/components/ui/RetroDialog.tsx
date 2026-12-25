@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
@@ -21,6 +22,7 @@ export const RetroDialog: React.FC<RetroDialogProps> = ({
   className,
   bodyClassName,
 }) => {
+  const t = useTranslate();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -73,7 +75,7 @@ export const RetroDialog: React.FC<RetroDialogProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close dialog"
+                aria-label={t("Close dialog")}
                 className="retro-btn-base bg-red-600 dark:bg-red-500 text-white px-2 py-0.5 text-lg leading-none hover:opacity-90"
               >
                 ×

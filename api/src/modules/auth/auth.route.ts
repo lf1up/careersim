@@ -1,3 +1,4 @@
+import type { Locale } from '../../agent/locales.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -58,9 +59,9 @@ function expiresInToSeconds(value: string | undefined): number | undefined {
   return n * factor;
 }
 
-function buildLinkUrl(webAppUrl: string, path: string, token: string): string {
+function buildLinkUrl(webAppUrl: string, path: string, token: string, locale?: Locale): string {
   const base = webAppUrl.replace(/\/$/, '');
-  return `${base}${path}?token=${encodeURIComponent(token)}`;
+  return `${base}${locale === 'ru' ? '/ru' : ''}${path}?token=${encodeURIComponent(token)}`;
 }
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, opts) => {
@@ -109,7 +110,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       await app.altcha.verify(altcha);
       const issued = await service.startRegistration(email, password);
       await app.mailer.send(
-        verifyEmailMail(issued.user.email, issued.code, opts.mailProductName),
+        verifyEmailMail(issued.user.email, issued.code, opts.mailProductName, request.body.locale),
       );
       reply.code(202).send({ pending: true as const, email: issued.user.email });
     },
@@ -135,7 +136,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       const issued = await service.resendVerification(request.body.email);
       if (issued) {
         await app.mailer.send(
-          verifyEmailMail(issued.user.email, issued.code, opts.mailProductName),
+          verifyEmailMail(issued.user.email, issued.code, opts.mailProductName, request.body.locale),
         );
       }
       return { ok: true as const };
@@ -202,9 +203,9 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       await app.altcha.verify(request.body.altcha);
       const issued = await service.startEmailLinkLogin(request.body.email);
       if (issued) {
-        const url = buildLinkUrl(opts.webAppUrl, '/auth/callback', issued.token);
+        const url = buildLinkUrl(opts.webAppUrl, '/auth/callback', issued.token, request.body.locale);
         await app.mailer.send(
-          loginLinkMail(issued.user.email, url, opts.mailProductName),
+          loginLinkMail(issued.user.email, url, opts.mailProductName, request.body.locale),
         );
       }
       return { ok: true as const };
@@ -247,9 +248,9 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       await app.altcha.verify(request.body.altcha);
       const issued = await service.startPasswordReset(request.body.email);
       if (issued) {
-        const url = buildLinkUrl(opts.webAppUrl, '/reset-password', issued.token);
+        const url = buildLinkUrl(opts.webAppUrl, '/reset-password', issued.token, request.body.locale);
         await app.mailer.send(
-          resetPasswordMail(issued.user.email, url, opts.mailProductName),
+          resetPasswordMail(issued.user.email, url, opts.mailProductName, request.body.locale),
         );
       }
       return { ok: true as const };
@@ -392,7 +393,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
         throw badRequest('Internal: missing target email', 'INTERNAL');
       }
       await app.mailer.send(
-        changeEmailMail(issued.newEmail, issued.code, opts.mailProductName),
+        changeEmailMail(issued.newEmail, issued.code, opts.mailProductName, request.body.locale),
       );
       return { ok: true as const };
     },

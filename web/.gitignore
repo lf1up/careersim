@@ -5,6 +5,8 @@
 /src/extensions/installed/
 /src/app/(app)/(plugins)/
 /src/app/(public)/(plugins)/
+/src/app/\[locale]/(app)/(plugins)/
+/src/app/\[locale]/(public)/(plugins)/
 /.pnp
 .pnp.*
 .yarn/*

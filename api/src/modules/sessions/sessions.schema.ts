@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { practiceLocaleSchema } from '../../agent/locales.js';
 
 export const createSessionSchema = z.object({
+  practice_locale: practiceLocaleSchema.optional(),
   simulation_slug: z.string().min(1).max(200),
 });
 
@@ -85,6 +87,7 @@ export const messageSchema = z.object({
 export const goalProgressSchema = z.record(z.string(), z.unknown());
 
 export const sessionSummarySchema = z.object({
+  practice_locale: practiceLocaleSchema,
   id: z.uuid(),
   simulation_slug: z.string(),
   simulation_title: z.string().nullable(),
@@ -140,6 +143,7 @@ export const sessionConfigSchema = z.object({
 });
 
 export const sessionDetailSchema = z.object({
+  practice_locale: practiceLocaleSchema,
   assessment_mode: z.enum(['open','practice']).optional(),
   evaluation_pending: z.boolean(),
   id: z.uuid(),

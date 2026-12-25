@@ -10,6 +10,7 @@ from langchain_openai import ChatOpenAI
 
 from ..state import ConversationState, NodeTraceEntry, AnalysisResult
 from ...config import get_settings
+from ...locales import dialogue_language
 from ...prompts import (
     build_proactive_start_prompt,
     build_proactive_inactivity_prompt,
@@ -268,6 +269,7 @@ def generate_proactive_message(state: ConversationState) -> dict[str, Any]:
         model = ChatOpenAI(**model_kwargs)
         
         # Generate response
+        prompt_text += dialogue_language(state.get("practice_locale"))
         response = model.invoke([SystemMessage(content=prompt_text)])
         ai_content = str(response.content)
         

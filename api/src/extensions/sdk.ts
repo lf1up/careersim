@@ -10,6 +10,7 @@
  * plugin owns use `<namespace>:<id>`. Catalog slugs cannot contain `:`,
  * so the two spaces do not collide.
  */
+import type { PracticeLocale } from '../agent/locales.js';
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AgentClient } from '../agent/client.js';
@@ -44,7 +45,7 @@ export interface ApiPluginContext {
 export interface SimulationProvider {
   namespace: string;
   getDetail(args: { slug: string; userId: string | null }): Promise<AgentSimulationDetail | null>;
-  prepareSession(args: { slug: string; userId: string }): Promise<{ state: AgentWireState }>;
+  prepareSession(args: { slug: string; userId: string; practiceLocale?: PracticeLocale }): Promise<{ state: AgentWireState }>;
   /** Runs before commit. Use `db` for all hook queries so failures roll back together. */
   onSessionCreated?(args: {
     slug: string;

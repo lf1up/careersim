@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
@@ -27,8 +28,10 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
   onBack,
   title,
   subtitle,
-  submitLabel = 'Confirm code',
+  submitLabel: suppliedText,
 }) => {
+  const t = useTranslate();
+  const submitLabel = suppliedText ?? t("Confirm code");
   const [code, setCode] = useState('');
   /** Raw thrown value so {@link FormErrorAlert} can detect `RATE_LIMITED`. */
   const [error, setError] = useState<unknown>(null);
@@ -40,7 +43,7 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (code.length !== 6) {
-      setError(new Error('Enter the 6-digit code we emailed you.'));
+      setError(new Error(t("Enter the 6-digit code we emailed you.")));
       return;
     }
     setIsSubmitting(true);
@@ -48,7 +51,7 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
     try {
       await onSubmit(code);
     } catch (err) {
-      setError(err ?? new Error('Invalid or expired code.'));
+      setError(err ?? new Error(t("Invalid or expired code.")));
     } finally {
       setIsSubmitting(false);
     }
@@ -69,19 +72,19 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
       setTimeout(() => setResent('idle'), 4000);
     } catch (err) {
       setResent('idle');
-      setError(err ?? new Error('Could not resend code — please try again.'));
+      setError(err ?? new Error(t("Could not resend code — please try again.")));
     }
   };
 
   return (
     <RetroCard
       title={
-        title ?? <span className="font-retro tracking-wider2">CHECK YOUR EMAIL</span>
+        title ?? <span className="font-retro tracking-wider2">{t("CHECK YOUR EMAIL")}</span>
       }
       subtitle={
         subtitle ?? (
           <span className="text-secondary-600 dark:text-secondary-400">
-            We sent a 6-digit code to{' '}
+            {t("We sent a 6-digit code to")}{' '}
             <span className="font-monoRetro text-retro-ink dark:text-retro-ink-dark">
               {email}
             </span>
@@ -91,7 +94,7 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
         <RetroInput
-          label="Confirmation code"
+          label={t("Confirmation code")}
           name="code"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -108,7 +111,7 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
           hint="The code expires in 10 minutes."
         />
 
-        <FormErrorAlert error={error} fallbackTitle="Couldn't verify code" />
+        <FormErrorAlert error={error} fallbackTitle={t("Couldn't verify code")} />
 
         <Button type="submit" className="w-full" isLoading={isSubmitting}>
           {submitLabel}
@@ -135,7 +138,7 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
               onClick={onBack}
               className="underline text-secondary-600 dark:text-secondary-400"
             >
-              Use a different email
+              {t("Use a different email")}
             </button>
           )}
         </div>

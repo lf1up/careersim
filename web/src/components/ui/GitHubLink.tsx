@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React from 'react';
 
 // Public repository for the project. Kept inline here rather than in an
@@ -17,13 +18,14 @@ interface GitHubLinkProps {
  * cleanly in the navbar.
  */
 export const GitHubLink: React.FC<GitHubLinkProps> = ({ className = '' }) => {
+  const t = useTranslate();
   return (
     <a
       href={GITHUB_REPO_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="View source on GitHub"
-      title="View source on GitHub"
+      aria-label={t("View source on GitHub")}
+      title={t("View source on GitHub")}
       className={`
         inline-flex items-center justify-center
         w-10 h-10

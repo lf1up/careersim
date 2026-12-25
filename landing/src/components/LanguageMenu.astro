@@ -1,0 +1,141 @@
+---
+interface Props {
+  locale: 'en' | 'ru';
+  isHomepage?: boolean;
+  englishPath?: string;
+  russianPath?: string;
+}
+
+const { locale, isHomepage = false, englishPath, russianPath } = Astro.props;
+const hasTranslation = isHomepage || Boolean(russianPath);
+const englishHref = englishPath ?? (isHomepage ? '/' : Astro.url.pathname);
+const russianHref = russianPath ?? '/ru';
+---
+
+<div class="locale-control" data-careersim-language data-keep-location={hasTranslation ? '' : undefined}>
+  <details>
+    <summary>{locale === 'ru' ? 'Язык' : 'Language'}</summary>
+    <ul>
+      <li><a href={englishHref} lang="en" hreflang="en" aria-current={locale === 'en' ? 'true' : undefined} data-choice="en">English</a></li>
+      <li><a href={russianHref} lang="ru" hreflang="ru" aria-current={locale === 'ru' ? 'true' : undefined} data-choice="ru">{hasTranslation ? 'Русский' : 'Русский · Главная'}</a></li>
+    </ul>
+  </details>
+  {locale === 'en' && hasTranslation && (
+    <aside class="locale-suggestion" data-suggestion hidden lang="ru" aria-label="Выбор языка">
+      <p>Хотите открыть сайт на русском?</p>
+      <div class="locale-actions">
+        <a class="button button-dark" href={russianHref} hreflang="ru" data-choice="ru">Перейти на русский</a>
+        <button class="button button-light" type="button" data-stay>Остаться на английском</button>
+      </div>
+    </aside>
+  )}
+</div>
+
+<script>
+  const preferenceKey = 'careersim-language';
+  const dismissalKey = 'careersim-language-suggestion-dismissed';
+  const suggestionSeenKey = 'careersim-language-suggestion-seen';
+
+  for (const menu of document.querySelectorAll('[data-careersim-language]')) {
+    const suggestion = menu.querySelector<HTMLElement>('[data-suggestion]');
+    const stay = menu.querySelector<HTMLButtonElement>('[data-stay]');
+    const savePreference = (value: string) => {
+      try {
+        localStorage.setItem(preferenceKey, value);
+      } catch {
+        // Links and the current dismissal work with browser storage disabled.
+      }
+    };
+
+    if (suggestion) {
+      try {
+        const browserLocale = navigator.languages
+          .map(language => language.toLowerCase().split('-')[0])
+          .find(language => language === 'en' || language === 'ru');
+        if (browserLocale === 'ru' && !localStorage.getItem(preferenceKey)
+          && !localStorage.getItem(dismissalKey) && !localStorage.getItem(suggestionSeenKey)) {
+          localStorage.setItem(suggestionSeenKey, 'ru');
+          suggestion.hidden = false;
+        }
+      } catch {
+        // The footer remains available if no browser preference can be stored.
+      }
+
+      stay?.addEventListener('click', () => {
+        savePreference('en');
+        suggestion.hidden = true;
+      });
+
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) suggestion.hidden = true;
+      });
+    }
+
+    for (const link of menu.querySelectorAll<HTMLAnchorElement>('[data-choice]')) {
+      link.addEventListener('click', () => {
+        if (link.dataset.choice) savePreference(link.dataset.choice);
+        if (menu.hasAttribute('data-keep-location')) {
+          link.search = location.search;
+          link.hash = location.hash;
+        }
+      });
+    }
+  }
+</script>
+
+<style>
+  .locale-control {
+    margin-top: 14px;
+    width: fit-content;
+    font-size: 0.875rem;
+    color: var(--surface);
+  }
+
+  details { position: relative; }
+
+  summary {
+    width: max-content;
+    border: 2px solid currentColor;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  summary:hover { color: var(--accent); }
+
+  ul {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: 5;
+    min-width: max-content;
+    margin: 0 0 4px;
+    padding: 8px;
+    list-style: none;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-3);
+  }
+
+  ul a { display: block; padding: 4px 6px; text-decoration: underline; }
+  ul a[aria-current] { font-weight: 700; }
+
+  .locale-suggestion {
+    position: fixed;
+    z-index: 60;
+    right: 16px;
+    bottom: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100% - 32px));
+    padding: 16px;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-4);
+  }
+
+  .locale-suggestion p { margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
+  .locale-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .locale-actions .button { padding: 8px 10px; font-size: 0.78rem; }
+</style>

@@ -15,9 +15,13 @@ type CrawlPage = {
 const landingPages: CrawlPage[] = [
   { path: '/', title: 'Home', description: 'AI career conversation practice and feedback.', group: 'core', changeFrequency: 'weekly', priority: 1 },
   { path: '/business', title: 'For business', description: 'Custom AI personas for team training, support practice, and content.', group: 'core', changeFrequency: 'weekly', priority: 0.85 },
+  { path: '/ru/business', title: 'Для бизнеса', description: 'ИИ-персонажи для обучения команд, поддержки клиентов и подготовки контента.', group: 'core', changeFrequency: 'weekly', priority: 0.85 },
   { path: '/privacy', title: 'Privacy policy', description: 'How practice data is collected, used, and protected.', group: 'legal', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/ru/privacy', title: 'Политика конфиденциальности', description: 'Как мы собираем, используем и защищаем данные тренировок.', group: 'legal', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/terms', title: 'Terms of service', description: 'Rules for using the service, acceptable use, and AI-generated output.', group: 'legal', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/ru/terms', title: 'Условия использования', description: 'Правила использования сервиса и ограничения результатов, созданных ИИ.', group: 'legal', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/security', title: 'Security', description: 'How accounts and transcripts are protected and how to report a vulnerability.', group: 'legal', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/ru/security', title: 'Безопасность', description: 'Как мы защищаем аккаунты и записи диалогов и куда сообщить об уязвимости.', group: 'legal', changeFrequency: 'yearly', priority: 0.3 },
 ];
 
 /** Pages served by this web deployment, including its optional landing proxy. */

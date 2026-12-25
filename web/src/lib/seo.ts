@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { localizedPath, type SiteLocale } from './locales';
 
 export const SITE_NAME =
   process.env.NEXT_PUBLIC_SITE_NAME?.trim() || 'careersim.local';
@@ -28,6 +29,8 @@ export function metadataFor({
   robots,
   keywords,
   type = 'website',
+  locale = 'en',
+  languages = false,
   publishedTime,
   modifiedTime,
   authors,
@@ -40,11 +43,13 @@ export function metadataFor({
   keywords?: string[];
   /** Open Graph type — use `article` for blog posts. */
   type?: 'website' | 'article';
+  locale?: SiteLocale;
+  languages?: boolean;
   publishedTime?: string;
   modifiedTime?: string;
   authors?: string[];
 }): Metadata {
-  const url = absoluteUrl(path);
+  const url = absoluteUrl(localizedPath(path, locale));
   const resolvedImages = images.map((image) => {
     // Absolute Ghost (or other CDN) URLs pass through; relative paths
     // are resolved against SITE_URL.
@@ -65,12 +70,18 @@ export function metadataFor({
     keywords,
     alternates: {
       canonical: url,
+      ...(languages && { languages: {
+        en: absoluteUrl(path),
+        ru: absoluteUrl(localizedPath(path, 'ru')),
+        'x-default': absoluteUrl(path),
+      } }),
     },
     openGraph: {
       title,
       description,
       url,
       siteName: SITE_NAME,
+      locale: locale === 'ru' ? 'ru_RU' : 'en_US',
       type,
       ...(type === 'article'
         ? {

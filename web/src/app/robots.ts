@@ -12,16 +12,21 @@ export default function robots(): MetadataRoute.Robots {
   // Keep public assets crawlable; more specific private/disabled paths win.
   const allow = [...new Set(['/', '/llms.txt', ...publicCrawlPages().map(page => page.path)])];
 
+  const restricted = [
+    ...PRIVATE_CRAWL_PATHS,
+    ...(isBlogEnabled() ? [] : ['/blog']),
+    ...(isPricingEnabled() ? [] : ['/pricing']),
+    ...pluginRobotsDisallow(),
+  ];
+
   return {
     rules: [
       {
         userAgent: '*',
         allow,
         disallow: [...new Set([
-          ...PRIVATE_CRAWL_PATHS,
-          ...(isBlogEnabled() ? [] : ['/blog']),
-          ...(isPricingEnabled() ? [] : ['/pricing']),
-          ...pluginRobotsDisallow(),
+          ...restricted,
+          ...restricted.map(path => '/ru' + path),
         ])],
       },
     ],

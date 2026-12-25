@@ -1,8 +1,10 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from '@/components/layout/LocalizedLink';
+import { useSearchParams } from 'next/navigation';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +25,7 @@ type Step =
   | { kind: 'email-link-sent'; email: string };
 
 export const LoginForm: React.FC = () => {
+  const t = useTranslate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'form' });
@@ -51,7 +54,7 @@ export const LoginForm: React.FC = () => {
     requestEmailLink,
     isLoading,
   } = useAuth();
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get('next'), '/dashboard');
   const registerHref = `/register?next=${encodeURIComponent(nextPath)}`;
@@ -61,7 +64,7 @@ export const LoginForm: React.FC = () => {
     e.preventDefault();
     setFormError(null);
     if (!altcha) {
-      setFormError(new Error('Please complete the human-check above before continuing.'));
+      setFormError(new Error(t("Please complete the human-check above before continuing.")));
       return;
     }
     try {
@@ -89,24 +92,24 @@ export const LoginForm: React.FC = () => {
         if (err.code === 'PASSWORDLESS_ACCOUNT') {
           setFormError(
             new Error(
-              'This account has no password yet. Use the "Email me a sign-in link" button below, then set a password from your profile.',
+              t("This account has no password yet. Use the \"Email me a sign-in link\" button below, then set a password from your profile."),
             ),
           );
           return;
         }
       }
-      setFormError(err ?? new Error('Invalid email or password'));
+      setFormError(err ?? new Error(t("Invalid email or password")));
     }
   };
 
   const handleEmailLink = async () => {
     setFormError(null);
     if (!email) {
-      setFormError(new Error('Enter your email first.'));
+      setFormError(new Error(t("Enter your email first.")));
       return;
     }
     if (!altcha) {
-      setFormError(new Error('Please complete the human-check above before continuing.'));
+      setFormError(new Error(t("Please complete the human-check above before continuing.")));
       return;
     }
     setLinkSubmitting(true);
@@ -116,7 +119,7 @@ export const LoginForm: React.FC = () => {
     } catch (err) {
       setAltcha(null);
       altchaRef.current?.reset();
-      setFormError(err ?? new Error('Could not send email'));
+      setFormError(err ?? new Error(t("Could not send email")));
     } finally {
       setLinkSubmitting(false);
     }
@@ -138,11 +141,10 @@ export const LoginForm: React.FC = () => {
             onSubmit={handleVerify}
             onResend={() => resendVerification(step.email)}
             onBack={() => setStep({ kind: 'form' })}
-            title={<span className="font-retro tracking-wider2">CONFIRM YOUR EMAIL</span>}
+            title={<span className="font-retro tracking-wider2">{t("CONFIRM YOUR EMAIL")}</span>}
             subtitle={
               <span className="text-secondary-600 dark:text-secondary-400">
-                Your account still needs to be verified. We sent a fresh 6-digit
-                code to{' '}
+                {t("Your account still needs to be verified. We sent a fresh 6-digit code to")}{' '}
                 <span className="font-monoRetro text-retro-ink dark:text-retro-ink-dark">
                   {step.email}
                 </span>
@@ -164,7 +166,7 @@ export const LoginForm: React.FC = () => {
             email={step.email}
             onResend={() => requestEmailLink(step.email)}
             onBack={() => setStep({ kind: 'form' })}
-            description="Open the sign-in link we just emailed you. It expires in 60 minutes and can only be used once."
+            description={t("Open the sign-in link we just emailed you. It expires in 60 minutes and can only be used once.")}
           />
         </div>
       </div>
@@ -176,10 +178,10 @@ export const LoginForm: React.FC = () => {
       <div className="w-full max-w-md">
         <AuthBackLink />
         <RetroCard
-          title={<span className="font-retro tracking-wider2">SIGN IN</span>}
+          title={<span className="font-retro tracking-wider2">{t("SIGN IN")}</span>}
           subtitle={
             <span className="text-secondary-600 dark:text-secondary-400">
-              New to {SITE_NAME}?{' '}
+              {t("New to")} {SITE_NAME}?{' '}
               <Link
                 href={registerHref}
                 className="underline text-primary-600 dark:text-primary-400"
@@ -191,7 +193,7 @@ export const LoginForm: React.FC = () => {
         >
           <form className="space-y-4" onSubmit={handleSubmit}>
             <RetroInput
-              label="Email address"
+              label={t("Email address")}
               name="email"
               type="email"
               autoComplete="email"
@@ -200,7 +202,7 @@ export const LoginForm: React.FC = () => {
               onChange={(e) => setEmail(e.target.value)}
             />
             <RetroInput
-              label="Password"
+              label={t("Password")}
               name="password"
               type="password"
               autoComplete="current-password"
@@ -215,7 +217,7 @@ export const LoginForm: React.FC = () => {
                 href={forgotHref}
                 className="text-xs underline text-secondary-600 dark:text-secondary-400"
               >
-                Forgot password?
+                {t("Forgot password?")}
               </Link>
             </div>
 
@@ -225,7 +227,7 @@ export const LoginForm: React.FC = () => {
               onReset={() => setAltcha(null)}
             />
 
-            <FormErrorAlert error={formError} fallbackTitle="Sign in failed" />
+            <FormErrorAlert error={formError} fallbackTitle={t("Sign in failed")} />
 
             <Button
               type="submit"
@@ -233,7 +235,7 @@ export const LoginForm: React.FC = () => {
               isLoading={isLoading}
               disabled={!altcha}
             >
-              Sign in
+              {t("Sign in")}
             </Button>
           </form>
 
@@ -251,10 +253,10 @@ export const LoginForm: React.FC = () => {
             isLoading={linkSubmitting}
             disabled={!altcha}
           >
-            Email me a sign-in link
+            {t("Email me a sign-in link")}
           </Button>
           <p className="text-xs mt-2 font-monoRetro text-secondary-600 dark:text-secondary-400">
-            No password needed — we&apos;ll send a single-use link to your inbox.
+            {t("No password needed — we'll send a single-use link to your inbox.")}
           </p>
         </RetroCard>
       </div>

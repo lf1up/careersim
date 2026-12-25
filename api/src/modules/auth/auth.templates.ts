@@ -1,3 +1,4 @@
+import type { Locale } from '../../agent/locales.js';
 import type { MailMessage } from '../../plugins/mailer.js';
 
 function shell(
@@ -5,9 +6,10 @@ function shell(
   title: string,
   body: string,
   cta?: { label: string; url: string },
+  locale: Locale = 'en',
 ): string {
   return `<!DOCTYPE html>
-<html>
+<html lang="${locale}">
   <body style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif; background: #f5f1e8; padding: 24px; color: #1a1a1a;">
     <div style="max-width: 480px; margin: 0 auto; background: #fff; border: 2px solid #000; box-shadow: 4px 4px 0 #000; padding: 24px;">
       <h1 style="font-size: 20px; margin: 0 0 16px;">${escapeHtml(title)}</h1>
@@ -15,7 +17,7 @@ function shell(
       ${
         cta
           ? `<p style="margin: 24px 0 0;"><a href="${escapeAttr(cta.url)}" style="display: inline-block; background: #ffd966; color: #1a1a1a; border: 2px solid #000; padding: 10px 16px; text-decoration: none; font-weight: 600;">${escapeHtml(cta.label)}</a></p>
-             <p style="margin: 16px 0 0; font-size: 12px; color: #666;">If the button doesn't work, paste this link into your browser:<br/><span style="word-break: break-all;">${escapeHtml(cta.url)}</span></p>`
+             <p style="margin: 16px 0 0; font-size: 12px; color: #666;">${locale === 'ru' ? 'Если кнопка не работает, скопируйте ссылку в браузер:' : "If the button doesn't work, paste this link into your browser:"}<br/><span style="word-break: break-all;">${escapeHtml(cta.url)}</span></p>`
           : ''
       }
       <p style="margin: 24px 0 0; font-size: 12px; color: #666;">— ${escapeHtml(productName)}</p>
@@ -45,11 +47,48 @@ function escapeAttr(s: string): string {
   return escapeHtml(s);
 }
 
+function russianCodeMail(to: string, code: string, productName: string, change: boolean): MailMessage {
+  const title = change ? 'Подтвердите новый адрес' : 'Подтвердите почту';
+  const intro = change
+    ? `Для аккаунта ${productName} запрошено изменение адреса. Введите код в приложении, чтобы подтвердить новый адрес.`
+    : `Добро пожаловать в ${productName}! Введите шестизначный код, чтобы завершить регистрацию.`;
+  const expiry = 'Код действует 10 минут. Если вы его не запрашивали, проигнорируйте это письмо.';
+  return {
+    to,
+    subject: `${title} — ${productName}: ${code}`,
+    text: [intro, code, expiry].join('\n\n'),
+    html: shell(
+      productName,
+      title,
+      `<p>${escapeHtml(intro)}</p><p style="font-size: 28px; letter-spacing: 6px; text-align: center;">${escapeHtml(code)}</p><p>${expiry}</p>`,
+      undefined,
+      'ru',
+    ),
+  };
+}
+
+function russianLinkMail(to: string, url: string, productName: string, reset: boolean): MailMessage {
+  const title = reset ? 'Сбросьте пароль' : 'Войдите в аккаунт';
+  const intro = reset
+    ? `Откройте ссылку, чтобы задать новый пароль для ${productName}. Ссылка действует 30 минут.`
+    : `Откройте ссылку для входа в ${productName}. Она одноразовая и действует 60 минут.`;
+  const note = 'Если вы не запрашивали это письмо, проигнорируйте его.';
+  const cta = { label: reset ? 'Сбросить пароль' : 'Войти', url };
+  return {
+    to,
+    subject: `${title} — ${productName}`,
+    text: [intro, url, note].join('\n\n'),
+    html: shell(productName, title, `<p>${escapeHtml(intro)}</p><p>${note}</p>`, cta, 'ru'),
+  };
+}
+
 export function verifyEmailMail(
   email: string,
   code: string,
   productName: string,
+  locale?: Locale,
 ): MailMessage {
+  if (locale === 'ru') return russianCodeMail(email, code, productName, false);
   const subject = `Your ${productName} confirmation code: ${code}`;
   const text = `Welcome to ${productName}!
 
@@ -72,7 +111,9 @@ export function loginLinkMail(
   email: string,
   url: string,
   productName: string,
+  locale?: Locale,
 ): MailMessage {
+  if (locale === 'ru') return russianLinkMail(email, url, productName, false);
   const subject = `Your ${productName} sign-in link`;
   const text = `Click the link below to sign in to ${productName}:
 
@@ -92,7 +133,9 @@ export function resetPasswordMail(
   email: string,
   url: string,
   productName: string,
+  locale?: Locale,
 ): MailMessage {
+  if (locale === 'ru') return russianLinkMail(email, url, productName, true);
   const subject = `Reset your ${productName} password`;
   const text = `A password reset was requested for your ${productName} account.
 
@@ -115,7 +158,9 @@ export function changeEmailMail(
   newEmail: string,
   code: string,
   productName: string,
+  locale?: Locale,
 ): MailMessage {
+  if (locale === 'ru') return russianCodeMail(newEmail, code, productName, true);
   const subject = `Confirm your new ${productName} email: ${code}`;
   const text = `We received a request to change a ${productName} account's email to this address.
 

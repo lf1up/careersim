@@ -9,6 +9,7 @@ from langchain_openai import ChatOpenAI
 
 from ..state import ConversationState, NodeTraceEntry
 from ...config import get_settings
+from ...locales import dialogue_language
 from ...prompts import build_persona_system_prompt
 
 logger = logging.getLogger(__name__)
@@ -159,7 +160,7 @@ def generate_ai_response(state: ConversationState) -> dict[str, Any]:
         model = ChatOpenAI(**model_kwargs)
         
         # Build message list with system prompt
-        messages = [SystemMessage(content=system_prompt)]
+        messages = [SystemMessage(content=system_prompt + dialogue_language(state.get("practice_locale")))]
         messages.extend(state.get("messages", []))
         
         # Generate response

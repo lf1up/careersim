@@ -143,6 +143,9 @@ export function createVoiceService(db: AppDatabase, config: VoiceServiceConfig):
       const session = await sessionFor(sessionId);
       if (session.userId !== userId) throw forbidden('You do not own this session');
       if (isGroupScene(session.stateSnapshot)) throw new HttpError(400, 'Voice mode is not available for group scenes', 'voice_group_unsupported');
+      if (session.stateSnapshot.practice_locale === 'ru') {
+        throw new HttpError(400, 'Voice mode is not available for this practice language', 'voice_locale_unsupported');
+      }
       const { call, budget } = await usage.reserve(userId, sessionId);
       const at = new AccessToken(config.livekitApiKey, config.livekitApiSecret, {
         identity: `user_${userId.slice(0, 8)}`, ttl: tokenTtl,

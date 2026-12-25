@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useMemo, type ReactNode } from 'react';
 import type { DebriefReport } from '@/lib/types';
 import { RetroCard } from '@/components/ui/RetroCard';
@@ -9,6 +10,7 @@ import { SkillGauge, scoreBand, skillLabel } from '@/components/analytics/SkillG
 
 /** Big headline number with the band chip, used for the overall score. */
 function OverallScore({ score }: { score: number }) {
+  const t = useTranslate();
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const band = scoreBand(clamped);
   return (
@@ -20,10 +22,10 @@ function OverallScore({ score }: { score: number }) {
         <span
           className={`inline-block px-2 py-0.5 border-2 border-black dark:border-retro-ink-dark text-xs font-semibold uppercase tracking-wider2 ${band.chip}`}
         >
-          {band.label}
+          {t(band.label)}
         </span>
         <p className="text-[10px] font-monoRetro uppercase tracking-wider2 text-secondary-600 dark:text-secondary-400">
-          Overall / 100
+          {t("Overall / 100")}
         </p>
       </div>
     </div>
@@ -39,11 +41,12 @@ function BulletPanel({
   items: string[];
   marker: string;
 }) {
+  const t = useTranslate();
   return (
     <RetroPanel title={title}>
       {items.length === 0 ? (
         <p className="text-sm text-secondary-600 dark:text-secondary-400">
-          Nothing highlighted for this session.
+          {t("Nothing highlighted for this session.")}
         </p>
       ) : (
         <ul className="space-y-2.5">
@@ -94,7 +97,7 @@ export interface ReportExcerpt {
 }
 
 /** Report presentation shared by participant and authorized creator views. */
-export function SessionReportView({ report, title, subtitle, actions, headerFooter, excerpts = [], personaName, userLabel = 'You' }: {
+export function SessionReportView({ report, title, subtitle, actions, headerFooter, excerpts = [], personaName, userLabel: suppliedUserLabel }: {
   report: DebriefReport;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -104,6 +107,8 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
   personaName?: string;
   userLabel?: string;
 }) {
+  const t = useTranslate();
+  const userLabel = suppliedUserLabel ?? t("You");
   const messagesByIndex = useMemo(() => new Map(excerpts.map((m) => [m.order_index, m])), [excerpts]);
   const voiceEntries = report.voice ? VOICE_METRICS.filter((m) => typeof report.voice?.[m.key] === 'number') : [];
   return <div className="space-y-6">
@@ -113,7 +118,7 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
           <div className="max-w-2xl space-y-2">
             {report.emotional_tone.overall && (
               <p className="text-xs font-monoRetro uppercase tracking-wider2 text-secondary-600 dark:text-secondary-400">
-                Overall tone:{' '}
+                {t("Overall tone:")}{' '}
                 <span className="text-retro-ink dark:text-retro-ink-dark font-semibold normal-case">
                   {report.emotional_tone.overall}
                 </span>
@@ -130,12 +135,12 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
       </RetroCard>
 
       {/* Skill gauges */}
-      <RetroPanel title="Skill scores">
+      <RetroPanel title={t("Skill scores")}>
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
           {report.skills.map((skill) => (
             <SkillGauge
               key={skill.key}
-              label={skillLabel(skill.key)}
+              label={t(skillLabel(skill.key))}
               score={skill.score}
               rationale={skill.rationale}
             />
@@ -143,7 +148,7 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
         </div>
         {report.goal_outcome && (
           <p className="mt-5 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-            Goals: {report.goal_outcome.achieved_required} of{' '}
+            {t("Goals:")} {report.goal_outcome.achieved_required} of{' '}
             {report.goal_outcome.required} required achieved
             {report.goal_outcome.total > report.goal_outcome.required
               ? ` · ${report.goal_outcome.achieved_total} of ${report.goal_outcome.total} overall`
@@ -154,7 +159,7 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
 
       {/* Emotional tone journey */}
       {report.emotional_tone.journey.length > 0 && (
-        <RetroPanel title="Emotional tone journey">
+        <RetroPanel title={t("Emotional tone journey")}>
           <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {report.emotional_tone.journey.map((phase, idx) => (
               <li
@@ -178,18 +183,18 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
 
       {/* Strengths / improvements / advice */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <BulletPanel title="Strengths" items={report.strengths} marker="+" />
+        <BulletPanel title={t("Strengths")} items={report.strengths} marker="+" />
         <BulletPanel
-          title="Improvement areas"
+          title={t("Improvement areas")}
           items={report.improvement_areas}
           marker="△"
         />
-        <BulletPanel title="Advice" items={report.advice} marker="→" />
+        <BulletPanel title={t("Advice")} items={report.advice} marker="→" />
       </div>
 
       {/* Key moments */}
       {report.key_moments.length > 0 && (
-        <RetroPanel title="Key moments">
+        <RetroPanel title={t("Key moments")}>
           <ul className="space-y-4">
             {report.key_moments.map((moment, idx) => {
               const message = messagesByIndex.get(moment.message_index);
@@ -226,9 +231,9 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
 
       {/* Voice signals */}
       {voiceEntries.length > 0 && (
-        <RetroPanel title="Voice signals">
+        <RetroPanel title={t("Voice signals")}>
           <p className="mb-4 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-            Measured during the voice call in this session.
+            {t("Measured during the voice call in this session.")}
           </p>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {voiceEntries.map((metric) => (

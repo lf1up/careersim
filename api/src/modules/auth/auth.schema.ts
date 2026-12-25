@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localeSchema } from '../../agent/locales.js';
 
 // -- Primitives ---------------------------------------------------------
 
@@ -17,6 +18,7 @@ const altchaField = z.string().min(8).max(4096).optional();
 // -- Requests -----------------------------------------------------------
 
 export const registerRequestSchema = z.object({
+  locale: localeSchema.optional(),
   email: emailField,
   password: passwordField.optional(),
   altcha: altchaField,
@@ -40,10 +42,12 @@ export const verifyEmailRequestSchema = z.object({
 // cannot cheaply manufacture targets to resend against. The per-mailbox
 // rate limit (`emailSendByMailbox: 3/hour`) is the abuse cap here.
 export const resendVerificationRequestSchema = z.object({
+  locale: localeSchema.optional(),
   email: emailField,
 });
 
 export const emailOnlyRequestSchema = z.object({
+  locale: localeSchema.optional(),
   email: emailField,
   altcha: altchaField,
 });
@@ -63,6 +67,7 @@ export const changePasswordRequestSchema = z.object({
 });
 
 export const changeEmailRequestSchema = z.object({
+  locale: localeSchema.optional(),
   newEmail: emailField,
   currentPassword: passwordField.optional(),
 });

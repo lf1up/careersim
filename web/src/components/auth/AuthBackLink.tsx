@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/layout/LocalizedLink';
 
 import { Button } from '@/components/ui/Button';
 

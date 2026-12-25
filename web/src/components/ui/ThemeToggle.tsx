@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React from 'react';
 import { SunIcon, MoonIcon } from '@heroicons/react/24/outline';
 
@@ -10,6 +11,7 @@ interface ThemeToggleProps {
 }
 
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '' }) => {
+  const t = useTranslate();
   const { resolvedTheme, toggleTheme } = useTheme();
 
   return (
@@ -29,8 +31,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '' }) => {
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-retro-ink-dark focus-visible:ring-offset-2
         ${className}
       `}
-      aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      title={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={resolvedTheme === 'dark' ? t("Switch to light mode") : t("Switch to dark mode")}
+      title={resolvedTheme === 'dark' ? t("Switch to light mode") : t("Switch to dark mode")}
     >
       {resolvedTheme === 'dark' ? (
         <SunIcon className="h-5 w-5 text-retro-accent-dark" />
