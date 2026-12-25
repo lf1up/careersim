@@ -87,7 +87,7 @@ header {
   box-shadow: 0 2px 0 #11152a1c;
 }
 .toolbar,
-nav,
+header nav,
 .button,
 .actions,
 small,
@@ -111,18 +111,18 @@ summary {
   font-size: clamp(15px, 1.45vw, 22px);
   letter-spacing: -0.012em;
 }
-nav {
+header nav {
   gap: clamp(20px, 2.8vw, 46px);
   flex: auto;
   font-size: clamp(14px, 1.18vw, 18px);
   font-weight: 670;
   letter-spacing: -0.035em;
 }
-nav a:first-child,
-nav .business {
+header nav a:first-child,
+header nav .business {
   margin-left: auto;
 }
-nav a:not(.button):hover,
+header nav a:not(.button):hover,
 .footer-col a:hover,
 .footer-bottom a:hover {
   text-decoration: underline;
@@ -830,7 +830,7 @@ details p {
   #toggle[aria-expanded='true'] svg:first-child {
     display: none;
   }
-  nav {
+  header nav {
     display: none;
     position: absolute;
     top: calc(100% + 8px);
@@ -843,21 +843,21 @@ details p {
     border-radius: 16px;
     font-size: 17px;
   }
-  nav.open {
+  header nav.open {
     display: grid;
     gap: 0;
   }
-  nav a,
-  nav a:first-child,
-  nav .business {
+  header nav a,
+  header nav a:first-child,
+  header nav .business {
     margin: 0;
     padding: 14px;
   }
-  nav a:hover {
+  header nav a:hover {
     background: var(--blue);
     border-radius: 10px;
   }
-  nav .github {
+  header nav .github {
     margin: 8px;
   }
   .split {
