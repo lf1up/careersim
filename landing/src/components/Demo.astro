@@ -1,0 +1,189 @@
+---
+import { examples as individual } from '../examples';
+import { sessions } from '../business';
+import Icon from './Icon.astro';
+
+interface Props { business?: boolean }
+const { business = false } = Astro.props;
+const examples = business ? sessions : individual;
+---
+<section id="demo" class="demo" aria-label="Example practice session">
+  <div class="bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <label class="picker">
+      <span id="current">{examples[0].name}</span>
+      <Icon name="caret-down-bold" size={20} />
+      <select aria-label="Practice scenario">
+        {examples.map(({name}) => <option>{name}</option>)}
+      </select>
+    </label>
+    <button class="rotation" type="button" aria-label="Pause sample sessions" title="Pause sample sessions">
+      <span>Sample session</span>
+      <Icon name="pause-fill" size={16} />
+      <Icon name="play-fill" size={16} />
+    </button>
+  </div>
+  <div class="examples" aria-live="off" aria-atomic="true">
+    {examples.map((item, index) => {
+      const {person,role,prompt,reply,tip} = item;
+      return (
+        <div class="example" hidden={index !== 0}>
+          <div class="conversation">
+            {business ? (
+              <div class="portrait"><img src={person.avatar} alt="" width="82" height="82" /></div>
+            ) : <img src={person.avatar} alt="" width="82" height="82" />}
+            <div class="partner">
+              <strong>{person.name.split(' ')[0]}</strong>
+              <span>{role}</span>
+              <p>{prompt}</p>
+            </div>
+            <div class="reply">
+              <span>{'rep' in item ? item.rep : 'You'}</span>
+              <p>{reply}</p>
+            </div>
+          </div>
+          <div class="feedback">
+            {'checks' in item ? (
+              <Fragment>
+                <h2><Icon name="star-four-fill" size={28}/> {item.team} scorecard</h2>
+                <ul class="checks">
+                  {item.checks.map((label, i) => (
+                    <li>
+                      <Icon name={i === 2 ? 'circle' : 'check-circle-fill'}/>
+                      <span class="visually-hidden">{i === 2 ? 'To practice' : 'Completed'} — </span>{label}
+                    </li>
+                  ))}
+                </ul>
+                <p>Try saying “{tip}”</p>
+              </Fragment>
+            ) : (
+              <Fragment>
+                <h2><Icon name="star-four-fill" size={28} /> Coaching feedback</h2>
+                <dl>
+                  {Object.entries(item.scores).map(([label, value]) => (
+                    <div>
+                      <dt>{label}</dt>
+                      <dd>{value}<progress max="100" value={value} aria-label={label}></progress></dd>
+                    </div>
+                  ))}
+                </dl>
+                <p>{tip}</p>
+              </Fragment>
+            )}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+</section>
+
+<script>
+  const demo = document.querySelector<HTMLElement>('#demo')!;
+  const picker = demo.querySelector('select')!;
+  const examples = demo.querySelector<HTMLElement>('.examples')!;
+  const title = demo.querySelector<HTMLElement>("#current")!;
+  const panels = examples.querySelectorAll<HTMLElement>('.example');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const rotation = demo.querySelector<HTMLButtonElement>('.rotation')!;
+  const reviews = document.querySelectorAll<HTMLElement>('[data-review]');
+  const interval = 3000;
+  let timer: number | undefined;
+  let visible = false;
+  let manual = false;
+
+  function showExample() {
+    if (title.textContent !== picker.value && !reducedMotion.matches) {
+      title.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+        { duration: 240, easing: "ease-out" });
+    }
+    title.textContent = picker.value;
+    reviews.forEach((review, index) => review.hidden = index !== picker.selectedIndex);
+    panels.forEach((panel, index) => panel.hidden = index !== picker.selectedIndex);
+  }
+
+  function syncRotation() {
+    window.clearInterval(timer);
+    rotation.hidden = reducedMotion.matches;
+    rotation.classList.toggle('stopped', manual);
+    rotation.title = manual ? 'Resume sample sessions' : 'Pause sample sessions';
+    rotation.setAttribute('aria-label', rotation.title);
+    const paused = manual || !visible || document.hidden || reducedMotion.matches ||
+      picker === document.activeElement || panels.length < 2;
+    examples.setAttribute('aria-live', paused ? 'polite' : 'off');
+    if (paused) return;
+
+    timer = window.setInterval(() => {
+      picker.selectedIndex = (picker.selectedIndex + 1) % panels.length;
+      showExample();
+    }, interval);
+  }
+
+  function selectManually() {
+    manual = true;
+    syncRotation();
+    showExample();
+  }
+
+  rotation.addEventListener('click', () => {
+    manual = !manual;
+    syncRotation();
+  });
+  showExample();
+  new IntersectionObserver(([entry]) => {
+    visible = entry.intersectionRatio >= 0.25;
+    syncRotation();
+  }, { threshold: 0.25 }).observe(demo);
+  document.addEventListener('visibilitychange', syncRotation);
+  reducedMotion.addEventListener('change', syncRotation);
+  picker.addEventListener('focus', syncRotation);
+  picker.addEventListener('blur', syncRotation);
+  picker.addEventListener('change', selectManually);
+
+  document.querySelectorAll<HTMLButtonElement>('[data-example]').forEach(button => {
+    button.addEventListener('click', () => {
+      picker.value = button.dataset.example!;
+      selectManually();
+      picker.focus({ preventScroll: true });
+      demo.scrollIntoView({ block: 'center' });
+    });
+  });
+</script>
+
+<style>
+  /* Reserve space for the longest exchange so rotation never moves the page. */
+  .examples { display: grid; }
+  .example { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; }
+  .example[hidden] { visibility: hidden; }
+  .conversation { flex: 1; align-content: start; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .example:not([hidden]) {
+      --spring: cubic-bezier(.2, .9, .32, 1.18);
+      .conversation img { animation: pop-in 380ms var(--spring) backwards; }
+      .partner { animation: slide-in 310ms ease-out 35ms backwards; }
+      .reply {
+        --shift: 16px;
+        animation: slide-in 320ms var(--spring) 115ms backwards;
+      }
+      .feedback { animation: deal-in 400ms var(--spring) backwards; }
+      progress {
+        transform-origin: left;
+        animation: fill-score 450ms cubic-bezier(.2,.7,.3,1) 220ms backwards;
+      }
+      dl div:nth-child(2) progress { animation-delay: 270ms; }
+      dl div:nth-child(3) progress { animation-delay: 320ms; }
+    }
+    @keyframes pop-in {
+      from { opacity: 0; transform: scale(.72) rotate(-10deg); }
+    }
+    @keyframes slide-in {
+      from { opacity: 0; transform: translate(var(--shift, -16px), 5px); }
+    }
+    @keyframes deal-in {
+      from { opacity: .6; transform: translateY(14px) scale(.965) rotate(-1.5deg); }
+    }
+    @keyframes fill-score {
+      from { transform: scaleX(0); }
+    }
+  }
+</style>

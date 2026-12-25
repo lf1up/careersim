@@ -1,9 +1,10 @@
 ---
 interface Props {
   isHomepage?: boolean;
+  isBusiness?: boolean;
 }
 
-const { isHomepage = false } = Astro.props;
+const { isHomepage = false, isBusiness = false } = Astro.props;
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
 const githubUrl = import.meta.env.LANDING_GITHUB_URL ?? 'https://github.com/lf1up/careersim';
@@ -21,10 +22,10 @@ const footerLinks = {
     { label: 'Simulations', href: simulationsUrl },
     ...(pricingEnabled ? [{ label: 'Pricing', href: new URL('/pricing', appUrl).href }] : []),
     ...(blogUrl ? [{ label: 'Blog', href: blogUrl }] : []),
-    { label: 'How it works', href: homeSectionHref('how-it-works') },
+    { label: 'How it works', href: isBusiness ? '#pilot' : homeSectionHref('how-it-works') },
     { label: 'Personas', href: homeSectionHref('personas') },
     { label: 'For business', href: isHomepage ? '/business' : new URL('/business', siteUrl).href },
-    { label: 'FAQ', href: homeSectionHref('faq') },
+    { label: 'FAQ', href: isBusiness ? '#faq' : homeSectionHref('faq') },
   ],
   resources: [
     { label: 'GitHub', href: githubUrl },
@@ -46,7 +47,7 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
 <footer class="site-footer">
   <div class="footer-brand">
     <a class="footer-wordmark" href={siteUrl} aria-label={`${siteName} home`}>{siteName}</a>
-    <p class="footer-blurb">An AI career simulator for the conversations that actually move the needle — interviews, negotiations, 1:1s.</p>
+    <p class="footer-blurb">Practice interviews, negotiations and difficult conversations with AI.</p>
     <div class="footer-socials">
       <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on GitHub`}>
         <Fragment set:html={githubIcon} />
