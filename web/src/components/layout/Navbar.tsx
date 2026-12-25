@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslate } from '@/contexts/LocaleContext';
-import { LanguageMenu } from './LanguageMenu';
 import { unlocalizedPath } from '@/lib/locales';
 import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useState } from 'react';
@@ -127,7 +126,6 @@ export const Navbar: React.FC = () => {
             </div>
           </div>
 
-          <LanguageMenu />
           <div className="hidden xl:flex xl:shrink-0 xl:items-center">
             <div className="flex items-center space-x-4">
               {isAuthenticated ? (

@@ -26,8 +26,8 @@ Hindi is the confirmed fifth language. The research covers the active `landing`,
 
 ## Opt-in language selection
 
-- Keep existing English URLs and put the other languages under prefixes such as `/ru` and `/ru/simulations/<slug>`. Put an accessible **Language** menu in marketing and app navigation, including the mobile menus. Use the language names in the table.
-- On a first visit, offer a dismissible suggestion when the browser prefers a supported language. Switch only after an explicit choice. Remember the choice and dismissal in the browser. An explicitly opened localized URL determines the current page language. A remembered choice can inform a return-visit suggestion on an unprefixed link.
+- Keep existing English URLs and put the other languages under prefixes such as `/ru` and `/ru/simulations/<slug>`. Offer a language menu in the landing and app footers and include the interface language setting in the app profile.
+- On the first visit to the English homepage, use the browser's preferred languages to offer the localized page when available. Let visitors choose to switch or stay on English. Remember the offer and choice in the browser. An explicitly opened localized URL determines the current page language.
 - Link to the equivalent page in the chosen language and carry the locale through navigation, registration, password reset, and return links. Preserve the relevant query and fragment when switching. Show a clear fallback link for content that lacks a translation.
 - Preselect the site language when starting a practice session and allow the trainee to override it. Store the practice language at creation so the opener, later turns, and debrief agree. A site-language switch can change the controls around an existing session while the conversation continues in its recorded language.
 
@@ -58,10 +58,10 @@ Start with the opt-in route and one complete localized journey from landing to d
 
 ## Russian pilot for local review
 
-The pilot provides the Russian homepage, catalog, sign-in and account email flows, and a Russian text session with localized debrief instructions. Choose English or Russian on the scenario page before starting a session. Opening the same session from another interface language keeps its practice language. Published business, legal, and Ghost articles remain available in English. Russian voice is pending a provider trial.
+The pilot provides the Astro landing pages in Russian, including the home, business, privacy, terms, and security pages. It also provides the Russian catalog, sign-in and account email flows, and a Russian text session with localized debrief instructions. Choose English or Russian on the scenario page before starting a session. Opening the same session from another interface language keeps its practice language. Ghost articles are available in English. Russian voice is pending a provider trial.
 
 Start the usual local API, agent, and Next.js services from this branch. For a same-origin marketing check, build Astro with the public web origin set to `http://localhost:3000` and the app and simulations URLs pointing to that web app. Serve `landing/.vercel/output/static` on port 4321 with a static host that internally serves directory indexes for extensionless routes such as `/ru`, then set `LANDING_ORIGIN=http://localhost:4321` for a host-run web service. If the web service runs in Docker, use `http://host.docker.internal:4321` as its landing origin.
 
-1. Open `http://localhost:3000/` with Russian in the browser's preferred languages. Dismiss the suggestion, reload, and use the menu to open the Russian landing.
+1. Open `http://localhost:3000/` in a fresh browser session with Russian as the preferred language. Choose to stay on English, reload, and use the footer menu to open the Russian landing. Compare its sections and demo tabs with English.
 2. Open the Russian catalog, register, and start the behavioral interview in Russian. Check the email, first reply, and a follow-up. Open the report after sending a message.
-3. Switch the interface to English and reopen the same session. Check that the conversation and debrief still use Russian. Start another session in English from the Russian catalog to verify the independent language setting.
+3. Open the app footer's language selector and switch to English. Check that it opens the English version of the current page. Reopen the same session and check that the conversation and debrief still use Russian.

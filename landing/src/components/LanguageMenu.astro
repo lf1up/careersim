@@ -1,24 +1,32 @@
 ---
 interface Props {
-  locale?: 'en' | 'ru';
+  locale: 'en' | 'ru';
+  isHomepage?: boolean;
+  englishPath?: string;
+  russianPath?: string;
 }
 
-const { locale = 'en' } = Astro.props;
+const { locale, isHomepage = false, englishPath, russianPath } = Astro.props;
+const hasTranslation = isHomepage || Boolean(russianPath);
+const englishHref = englishPath ?? (isHomepage ? '/' : Astro.url.pathname);
+const russianHref = russianPath ?? '/ru';
 ---
 
-<div class="locale-control" data-careersim-language>
+<div class="locale-control" data-careersim-language data-keep-location={hasTranslation ? '' : undefined}>
   <details>
     <summary>{locale === 'ru' ? 'Язык' : 'Language'}</summary>
     <ul>
-      <li><a href="/" lang="en" hreflang="en" aria-current={locale === 'en' ? 'true' : undefined} data-choice="en">English</a></li>
-      <li><a href="/ru" lang="ru" hreflang="ru" aria-current={locale === 'ru' ? 'true' : undefined} data-choice="ru">Русский</a></li>
+      <li><a href={englishHref} lang="en" hreflang="en" aria-current={locale === 'en' ? 'true' : undefined} data-choice="en">English</a></li>
+      <li><a href={russianHref} lang="ru" hreflang="ru" aria-current={locale === 'ru' ? 'true' : undefined} data-choice="ru">{hasTranslation ? 'Русский' : 'Русский · Главная'}</a></li>
     </ul>
   </details>
-  {locale === 'en' && (
-    <aside data-suggestion hidden lang="ru">
-      <p>Хотите читать сайт по-русски?</p>
-      <a href="/ru" hreflang="ru" data-choice="ru">Русский</a>
-      <button type="button" data-dismiss>Нет, спасибо</button>
+  {locale === 'en' && hasTranslation && (
+    <aside class="locale-suggestion" data-suggestion hidden lang="ru" aria-label="Выбор языка">
+      <p>Хотите открыть сайт на русском?</p>
+      <div class="locale-actions">
+        <a class="button button-dark" href={russianHref} hreflang="ru" data-choice="ru">Перейти на русский</a>
+        <button class="button button-light" type="button" data-stay>Остаться на английском</button>
+      </div>
     </aside>
   )}
 </div>
@@ -26,80 +34,108 @@ const { locale = 'en' } = Astro.props;
 <script>
   const preferenceKey = 'careersim-language';
   const dismissalKey = 'careersim-language-suggestion-dismissed';
+  const suggestionSeenKey = 'careersim-language-suggestion-seen';
 
   for (const menu of document.querySelectorAll('[data-careersim-language]')) {
     const suggestion = menu.querySelector<HTMLElement>('[data-suggestion]');
-    try {
-      const preferred = localStorage.getItem(preferenceKey);
-      const browserPrefersRussian = navigator.languages
-        .map(language => language.toLowerCase().split('-')[0])
-        .find(language => language === 'en' || language === 'ru') === 'ru';
-      if (suggestion && localStorage.getItem(dismissalKey) !== 'ru' &&
-          (preferred === 'ru' || (preferred === null && browserPrefersRussian))) {
-        suggestion.hidden = false;
+    const stay = menu.querySelector<HTMLButtonElement>('[data-stay]');
+    const savePreference = (value: string) => {
+      try {
+        localStorage.setItem(preferenceKey, value);
+      } catch {
+        // Links and the current dismissal work with browser storage disabled.
       }
-    } catch {
-      // Language links still work with browser storage disabled.
+    };
+
+    if (suggestion) {
+      try {
+        const browserLocale = navigator.languages
+          .map(language => language.toLowerCase().split('-')[0])
+          .find(language => language === 'en' || language === 'ru');
+        if (browserLocale === 'ru' && !localStorage.getItem(preferenceKey)
+          && !localStorage.getItem(dismissalKey) && !localStorage.getItem(suggestionSeenKey)) {
+          localStorage.setItem(suggestionSeenKey, 'ru');
+          suggestion.hidden = false;
+        }
+      } catch {
+        // The footer remains available if no browser preference can be stored.
+      }
+
+      stay?.addEventListener('click', () => {
+        savePreference('en');
+        suggestion.hidden = true;
+      });
+
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) suggestion.hidden = true;
+      });
     }
 
     for (const link of menu.querySelectorAll<HTMLAnchorElement>('[data-choice]')) {
       link.addEventListener('click', () => {
-        try {
-          localStorage.setItem(preferenceKey, link.dataset.choice ?? 'en');
-          localStorage.removeItem(dismissalKey);
-        } catch {
-          // The link still works with browser storage disabled.
+        if (link.dataset.choice) savePreference(link.dataset.choice);
+        if (menu.hasAttribute('data-keep-location')) {
+          link.search = location.search;
+          link.hash = location.hash;
         }
-        link.search = location.search;
-        link.hash = location.hash;
       });
     }
-
-    menu.querySelector('[data-dismiss]')?.addEventListener('click', () => {
-      if (suggestion) suggestion.hidden = true;
-      try {
-        localStorage.setItem(dismissalKey, 'ru');
-      } catch {
-        // The current suggestion is already hidden.
-      }
-    });
   }
 </script>
 
 <style>
   .locale-control {
-    position: relative;
-    z-index: 5;
-    flex: none;
+    margin-top: 14px;
+    width: fit-content;
     font-size: 0.875rem;
-    color: #171717;
+    color: var(--surface);
   }
+
+  details { position: relative; }
 
   summary {
     width: max-content;
     border: 2px solid currentColor;
-    background: #fffdf5;
-    padding: 6px 9px;
+    padding: 6px 10px;
     cursor: pointer;
     font-weight: 700;
   }
 
-  ul, aside {
+  summary:hover { color: var(--accent); }
+
+  ul {
     position: absolute;
-    top: 100%;
-    right: 0;
+    bottom: 100%;
+    left: 0;
+    z-index: 5;
     min-width: max-content;
-    margin: 4px 0 0;
-    padding: 10px;
+    margin: 0 0 4px;
+    padding: 8px;
     list-style: none;
-    border: 2px solid #171717;
-    background: #fffdf5;
-    color: #171717;
-    box-shadow: 3px 3px #171717;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-3);
   }
 
-  aside p { margin: 0 0 6px; }
-  a, button { text-decoration: underline; }
-  li + li { margin-top: 4px; }
-  button { background: none; border: none; cursor: pointer; font: inherit; margin-inline-start: 10px; }
+  ul a { display: block; padding: 4px 6px; text-decoration: underline; }
+  ul a[aria-current] { font-weight: 700; }
+
+  .locale-suggestion {
+    position: fixed;
+    z-index: 60;
+    right: 16px;
+    bottom: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100% - 32px));
+    padding: 16px;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-4);
+  }
+
+  .locale-suggestion p { margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
+  .locale-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .locale-actions .button { padding: 8px 10px; font-size: 0.78rem; }
 </style>

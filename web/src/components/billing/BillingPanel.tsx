@@ -142,7 +142,12 @@ export function BillingPanel() {
   const chosenPrice = chosenPlan?.prices.find(price => price.interval === nextChoice.interval);
   const usageLabels = { sessions: 'New sessions', chatMessages: 'Text messages', customSimulations: 'Saved custom simulations', customPersonas: 'Saved custom personas', voice: 'Voice minutes today' };
   const canChange = !account?.billingConflict && !!account?.planChangesAvailable && chosenPlan?.availability === 'available' && chosenPrice && account.paidThrough && (nextChoice.tier !== account.tier || nextChoice.interval !== account.interval);
-  return <section id="billing" aria-label={t("Billing")} className="scroll-mt-6"><RetroCard title={t("BILLING")} titleAs="h2" subtitle={t("Your verified access, allowances, and payment settings.")}>
+  return <section id="billing" aria-label={t("Billing")} className="scroll-mt-6">
+    <RetroCard
+      title={<span className="font-retro uppercase tracking-wider2">{t("BILLING")}</span>}
+      titleAs="h2"
+      subtitle={t("Your verified access, allowances, and payment settings.")}
+    >
     <div className="space-y-5">
       {lostAuth ? <Link className="underline" href="/login?next=%2Fprofile%23billing">{t("Sign in to view billing")}</Link> : !account && !error ? <p role="status">{t("Loading billing…")}</p> : null}
       {error && <RetroAlert tone="error" title={t("Billing unavailable")}>{error}{account && <> <Link href={account.contactUrl} className="underline">{t("Contact billing support")}</Link></>}</RetroAlert>}

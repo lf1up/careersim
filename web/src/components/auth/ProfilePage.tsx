@@ -4,6 +4,7 @@ import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useState } from 'react';
 import { format } from 'date-fns';
 
+import { LanguageMenu } from '@/components/layout/LanguageMenu';
 import { BillingPanel } from '@/components/billing/BillingPanel';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +14,7 @@ import { RetroInput } from '@/components/ui/RetroInput';
 import { RetroAlert, RetroBadge } from '@/components/ui/RetroBadge';
 
 export const ProfilePage: React.FC = () => {
+  const t = useTranslate();
   const { user } = useAuth();
 
   if (!user) return null;
@@ -20,6 +22,14 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-6 pb-3 sm:pb-4 max-w-2xl mx-auto w-full retro-fade-in">
       <AccountSummaryCard />
+      <section id="language" aria-label={t("Interface language")} className="scroll-mt-6">
+        <RetroCard
+          title={<span className="font-retro uppercase tracking-wider2">{t("Interface language")}</span>}
+          titleAs="h2"
+        >
+          <LanguageMenu />
+        </RetroCard>
+      </section>
       <BillingPanel />
       <ChangeEmailCard />
       <PasswordCard />

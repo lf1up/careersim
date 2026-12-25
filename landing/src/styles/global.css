@@ -455,6 +455,12 @@ h1 {
   max-width: 100%;
 }
 
+:lang(ru) .hero h1 {
+  font-size: clamp(2.05rem, 5vw, 4.4rem);
+  hyphens: none;
+  line-height: 1.08;
+}
+
 .pixel-name {
   color: var(--ink);
   display: inline-block;
@@ -583,6 +589,15 @@ h1 {
   top: -16px;
   transform: rotate(3deg);
   z-index: 2;
+}
+
+.product-preview[data-preview-label]::before {
+  content: attr(data-preview-label);
+}
+
+:lang(ru) .product-preview::before {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
 }
 
 .window-bar {
@@ -863,6 +878,14 @@ img.persona-avatar {
 
 .persona-meta-row span:last-child {
   font-weight: 700;
+}
+
+:lang(ru) .persona-meta-row {
+  gap: 0.5em;
+}
+
+:lang(ru) .persona-meta-row > span:last-child {
+  text-align: end;
 }
 
 .difficulty-dots {

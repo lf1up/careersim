@@ -22,9 +22,17 @@ it('shows Pricing instead of Create in the signed-in header and keeps account ac
     expect(navigation.getByRole('link', { name })).toBeInTheDocument();
   }
   expect(navigation.getByRole('link', { name: 'Profile and billing' })).toHaveAttribute('href', '/profile');
-  const footer = screen.getByRole('contentinfo');
-  expect(footer).toHaveTextContent('Have questions? Contact us or send an email to');
-  expect(within(footer).getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/contact');
+  const footerElement = screen.getByRole('contentinfo');
+  expect(footerElement).toHaveTextContent('Have questions? Contact us or send an email to');
+  const footer = within(footerElement);
+  const changeLanguage = footer.getByRole('button', { name: 'Language' });
+  expect(changeLanguage).toHaveAttribute('aria-expanded', 'false');
+  expect(footer.queryByRole('link', { name: 'Русский' })).not.toBeInTheDocument();
+  fireEvent.click(changeLanguage);
+  expect(changeLanguage).toHaveAttribute('aria-expanded', 'true');
+  expect(footer.getByRole('link', { name: 'Русский' })).toHaveAttribute('href', '/ru/dashboard');
+  expect(navigation.queryByText('Language', { exact: false })).not.toBeInTheDocument();
+  expect(footer.getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/contact');
   fireEvent.click(navigation.getByRole('button', { name: 'Open main menu' }));
   expect(navigation.getByRole('link', { name: 'Profile & billing' })).toHaveAttribute('href', '/profile');
   expect(navigation.queryByRole('link', { name: /Create/ })).not.toBeInTheDocument();

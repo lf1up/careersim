@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 
-import { LanguageMenu } from '@/components/layout/LanguageMenu';
 import { Footer } from '@/components/layout/Footer';
 import { SITE_NAME } from '@/lib/seo';
 
@@ -24,7 +23,6 @@ export const metadata: Metadata = {
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="flex justify-end px-4 pt-4"><LanguageMenu /></div>
       <main className="min-h-0 flex-1">
         {children}
         <Footer />

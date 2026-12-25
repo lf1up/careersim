@@ -71,7 +71,7 @@ it.each([false, true])('only advertises landing pages when the landing proxy is 
   vi.stubEnv('LANDING_ORIGIN', landing ? 'http://landing.internal' : '');
   const urls = (await sitemap()).map(entry => entry.url);
   const text = await (await llms()).text();
-  for (const path of ['/', '/business', '/privacy', '/terms', '/security']) {
+  for (const path of ['/', '/business', '/ru/business', '/privacy', '/ru/privacy', '/terms', '/ru/terms', '/security', '/ru/security']) {
     expect(urls.includes(absoluteUrl(path))).toBe(landing);
   }
   expect(text.includes(absoluteUrl('/business'))).toBe(landing);

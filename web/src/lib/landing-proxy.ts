@@ -15,9 +15,13 @@ export const LANDING_PROXY_EXACT_PATHS = [
   '/',
   '/business',
   '/ru',
+  '/ru/business',
   '/privacy',
+  '/ru/privacy',
   '/terms',
+  '/ru/terms',
   '/security',
+  '/ru/security',
   '/favicon.svg',
 ] as const;
 

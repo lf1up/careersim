@@ -22,13 +22,13 @@ it('rewrites only legacy URLs to English and never selects a locale from browser
   expect(russian.headers.get('x-middleware-rewrite')).toBeNull();
 });
 
-it('serves the Russian landing through Astro and preserves its query', async () => {
+it.each(['/ru', '/ru/business', '/ru/business/', '/ru/privacy', '/ru/terms', '/ru/security/'])('serves %s through Astro and preserves its query', async (path) => {
   vi.stubEnv('LANDING_ORIGIN', 'https://landing.example');
   const upstream = vi.fn(async () => new Response('<html lang="ru">', { headers: { 'x-robots-tag': 'noindex' } }));
   vi.stubGlobal('fetch', upstream);
-  const response = await proxy(new NextRequest('https://careersim.local/ru?from=app'));
+  const response = await proxy(new NextRequest(`https://careersim.local${path}?from=app`));
   expect(upstream.mock.calls).toHaveLength(1);
-  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://landing.example/ru?from=app');
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe(`https://landing.example${path}?from=app`);
   expect(response.headers.get('x-robots-tag')).toBeNull();
   expect(await response.text()).toContain('lang="ru"');
 });

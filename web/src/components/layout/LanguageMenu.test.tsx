@@ -1,41 +1,35 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
 import { LocaleProvider } from '@/contexts/LocaleContext';
 import { LanguageMenu } from './LanguageMenu';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/simulations/brenda' }));
-
-beforeEach(() => {
-  const data = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => data.set(key, value),
-    removeItem: (key: string) => data.delete(key),
-  });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-it('offers Russian to a Russian-speaking visitor without navigating and remembers dismissal', () => {
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ru-RU', 'en']);
-  const renderMenu = () => render(<LanguageMenu />);
-  const first = renderMenu();
-  expect(screen.getByText('Хотите читать сайт по-русски?')).toBeVisible();
-  expect(window.localStorage.getItem('careersim-language')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Нет, спасибо' }));
-  first.unmount();
-
-  renderMenu();
-  expect(screen.getByText('Хотите читать сайт по-русски?')).not.toBeVisible();
-  expect(screen.getAllByText('Русский')[0]).toHaveAttribute('href', '/ru/simulations/brenda');
-});
-
-it('offers the matching unprefixed English page on the Russian interface', () => {
+it('links to the language setting in the other locale and marks the current language', () => {
   render(<LocaleProvider locale="ru"><LanguageMenu /></LocaleProvider>);
-  expect(screen.getByText('Язык')).toBeVisible();
-  expect(screen.getByText('English')).toHaveAttribute('href', '/simulations/brenda');
+
+  const russian = screen.getByRole('link', { name: 'Русский' });
+  expect(russian).toHaveAttribute('aria-current', 'true');
+  expect(russian).toHaveAttribute('href', '/ru/profile#language');
+
+  const english = screen.getByRole('link', { name: 'English' });
+  expect(english).not.toHaveAttribute('aria-current');
+  expect(english).toHaveAttribute('href', '/profile#language');
+});
+
+it('switches from the current page and keeps its query and fragment', () => {
+  const originalUrl = window.location.href;
+  const setItem = vi.fn();
+  vi.stubGlobal('localStorage', { setItem });
+  window.history.replaceState(null, '', '/ru/dashboard?tab=recent#activity');
+  try {
+    render(<LocaleProvider locale="ru"><LanguageMenu pathname="/dashboard" /></LocaleProvider>);
+    const english = screen.getByRole('link', { name: 'English' });
+    expect(english).toHaveAttribute('href', '/dashboard');
+    english.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(english);
+    expect(english).toHaveAttribute('href', '/dashboard?tab=recent#activity');
+    expect(setItem).toHaveBeenCalledWith('careersim-language', 'en');
+  } finally {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', originalUrl);
+  }
 });
