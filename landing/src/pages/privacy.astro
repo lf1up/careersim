@@ -7,7 +7,6 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
 
 <LegalLayout
   title="Privacy policy"
-  kicker="Legal · Privacy"
   description={`How ${siteName} collects, uses, and protects the data you share when you practice interviews, negotiations, and workplace conversations.`}
   lastUpdated="May 17, 2026"
   pagePath="/privacy"
@@ -23,7 +22,7 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
     don't sell your transcripts. You can delete your account and data at any time.
   </div>
 
-  <h2>1. What we collect</h2>
+  <h2 id="what-we-collect">1. What we collect</h2>
   <h3>Account data</h3>
   <ul>
     <li>Email address, display name, and password hash when you register.</li>
@@ -44,7 +43,7 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
     <li>Error reports and performance traces, with personal identifiers stripped where possible.</li>
   </ul>
 
-  <h2>2. How we use it</h2>
+  <h2 id="how-we-use-it">2. How we use it</h2>
   <ul>
     <li><strong>Run the service.</strong> Render conversations, generate AI responses, and store your session history.</li>
     <li><strong>Generate feedback.</strong> Score your performance and produce coaching notes you can revisit.</li>
@@ -60,7 +59,7 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
     third parties for advertising. We do not train third-party models on your private transcripts.
   </p>
 
-  <h2>3. Processors we rely on</h2>
+  <h2 id="processors-we-rely-on">3. Processors we rely on</h2>
   <p>
     To run a modern web product we share narrowly-scoped data with the providers below. Each is a “processor”
     acting on our instructions under a data-processing agreement.
@@ -74,7 +73,7 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
       offered.</li>
   </ul>
 
-  <h2>4. Cookies and similar tech</h2>
+  <h2 id="cookies-and-similar-tech">4. Cookies and similar tech</h2>
   <p>
     We use a small number of cookies and equivalent local storage entries:
   </p>
@@ -84,7 +83,7 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
     <li><strong>Aggregate analytics</strong> — measure page-level usage. No cross-site tracking.</li>
   </ul>
 
-  <h2>5. Your rights</h2>
+  <h2 id="your-rights">5. Your rights</h2>
   <p>Whatever jurisdiction you live in, you can:</p>
   <ul>
     <li><strong>Access</strong> the data tied to your account.</li>
@@ -99,34 +98,34 @@ const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.l
     associated with your account. We respond within 30 days.
   </p>
 
-  <h2>6. Data retention</h2>
+  <h2 id="data-retention">6. Data retention</h2>
   <ul>
     <li>Active accounts: kept until you delete the account.</li>
     <li>Deleted accounts: purged from primary databases within 30 days; encrypted backups age out within 90 days.</li>
     <li>Anonymized, aggregate usage data may be retained indefinitely for product analytics.</li>
   </ul>
 
-  <h2>7. Security</h2>
+  <h2 id="security">7. Security</h2>
   <p>
     We encrypt data in transit (HTTPS) and at rest, hash passwords with modern algorithms, scope access
     on a need-to-know basis, and review our practices regularly. See our <a href="/security">Security page</a> for
     more detail.
   </p>
 
-  <h2>8. International transfers</h2>
+  <h2 id="international-transfers">8. International transfers</h2>
   <p>
     {siteName} is operated from the United States. If you access the service from elsewhere, your data is
     transferred to and processed in the U.S. and other countries where our processors operate, under standard
     contractual safeguards.
   </p>
 
-  <h2>9. Children</h2>
+  <h2 id="children">9. Children</h2>
   <p>
     {siteName} is intended for users aged 16 and older. We do not knowingly collect data from children under 16.
     If you believe a child has provided us data, contact us and we will delete it.
   </p>
 
-  <h2>10. Changes to this policy</h2>
+  <h2 id="changes-to-this-policy">10. Changes to this policy</h2>
   <p>
     We may update this policy as the product evolves. Material changes will be announced via email or an in-app
     notice. The “Last updated” date at the top of the page always reflects the most recent revision.

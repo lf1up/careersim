@@ -1,0 +1,25 @@
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('#toggle')!;
+  const nav = document.querySelector('#nav')!;
+  const openMenu = (open: boolean) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('open', open);
+  };
+  toggle.addEventListener('click', () => {
+    const opening = !nav.classList.contains('open');
+    openMenu(opening);
+    if (opening) nav.querySelector('a')?.focus();
+  });
+  document.addEventListener('click', event => {
+    if (!toggle.contains(event.target as Node)) openMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && nav.classList.contains('open')) {
+      openMenu(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener('focusin', event => {
+    if (!nav.contains(event.target as Node) && !toggle.contains(event.target as Node)) openMenu(false);
+  });
+</script>

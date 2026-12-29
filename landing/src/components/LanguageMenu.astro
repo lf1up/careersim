@@ -14,7 +14,7 @@ const russianHref = russianPath ?? '/ru';
 
 <div class="locale-control" data-careersim-language data-keep-location={hasTranslation ? '' : undefined}>
   <details>
-    <summary>{locale === 'ru' ? 'Язык' : 'Language'}</summary>
+    <summary><span aria-hidden="true" class="locale-caret">▶</span>{locale === 'ru' ? 'Язык' : 'Language'}</summary>
     <ul>
       <li><a href={englishHref} lang="en" hreflang="en" aria-current={locale === 'en' ? 'true' : undefined} data-choice="en">English</a></li>
       <li><a href={russianHref} lang="ru" hreflang="ru" aria-current={locale === 'ru' ? 'true' : undefined} data-choice="ru">{hasTranslation ? 'Русский' : 'Русский · Главная'}</a></li>
@@ -24,8 +24,8 @@ const russianHref = russianPath ?? '/ru';
     <aside class="locale-suggestion" data-suggestion hidden lang="ru" aria-label="Выбор языка">
       <p>Хотите открыть сайт на русском?</p>
       <div class="locale-actions">
-        <a class="button button-dark" href={russianHref} hreflang="ru" data-choice="ru">Перейти на русский</a>
-        <button class="button button-light" type="button" data-stay>Остаться на английском</button>
+        <a class="button primary" href={russianHref} hreflang="ru" data-choice="ru">Перейти на русский</a>
+        <button class="button" type="button" data-stay>Остаться на английском</button>
       </div>
     </aside>
   )}
@@ -88,20 +88,24 @@ const russianHref = russianPath ?? '/ru';
     margin-top: 14px;
     width: fit-content;
     font-size: 0.875rem;
-    color: var(--surface);
+    color: white;
   }
 
   details { position: relative; }
 
   summary {
     width: max-content;
+    justify-content: flex-start;
+    gap: 8px;
     border: 2px solid currentColor;
     padding: 6px 10px;
     cursor: pointer;
     font-weight: 700;
   }
 
-  summary:hover { color: var(--accent); }
+  summary:hover { color: var(--yellow); }
+  .locale-caret { display: inline-block; font-size: 0.75em; }
+  details[open] .locale-caret { transform: rotate(90deg); }
 
   ul {
     position: absolute;
@@ -113,9 +117,9 @@ const russianHref = russianPath ?? '/ru';
     padding: 8px;
     list-style: none;
     border: 2px solid var(--ink);
-    background: var(--paper);
+    background: white;
     color: var(--ink);
-    box-shadow: var(--shadow-3);
+    box-shadow: 3px 3px 0 var(--ink);
   }
 
   ul a { display: block; padding: 4px 6px; text-decoration: underline; }
@@ -130,12 +134,12 @@ const russianHref = russianPath ?? '/ru';
     width: min(380px, calc(100% - 32px));
     padding: 16px;
     border: 2px solid var(--ink);
-    background: var(--paper);
+    background: white;
     color: var(--ink);
-    box-shadow: var(--shadow-4);
+    box-shadow: 4px 4px 0 var(--ink);
   }
 
-  .locale-suggestion p { margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
+  .locale-control .locale-suggestion p { color: var(--ink); margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
   .locale-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-  .locale-actions .button { padding: 8px 10px; font-size: 0.78rem; }
+  .locale-actions .button { min-height: 0; padding: 8px 10px; font-size: 0.78rem; }
 </style>

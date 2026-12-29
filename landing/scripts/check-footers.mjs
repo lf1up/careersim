@@ -15,6 +15,12 @@ function footer(html, pageUrl) {
     .replace(/\s+/g, ' ');
 }
 
+function mainNavigation(html, pageUrl) {
+  const nav = html.match(/<nav\b[^>]*id="nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(nav, `Main navigation is missing on ${pageUrl}`);
+  return [...nav.matchAll(/href="([^"]+)"/g)].map(([, href]) => new URL(href, pageUrl).href);
+}
+
 const expected = footer(homepage, siteUrl);
 const withoutLanguageControl = markup => markup.replace(
   /<div\b[^>]*\bdata-careersim-language\b[^>]*>[\s\S]*?<\/details>(?:\s*<aside\b[\s\S]*?<\/aside>)?\s*<\/div>/,
@@ -25,17 +31,18 @@ assert.match(expected, /href="[^"]+\/contact"[^>]*>Contact<\/a>/, 'Contact must 
 const russian = await readFile(new URL('ru/index.html', output), 'utf8');
 const layout = html => [...html.matchAll(/<(?:section|article|button|aside)\b[^>]*\b(?:id|data-panel|data-target)="[^"]+"[^>]*>/g)]
   .map(([element]) => element.match(/\b(?:id|data-panel|data-target)="[^"]+"/g));
-assert.deepEqual(layout(russian), layout(homepage), 'English and Russian should use the same sections and preview panels.');
+assert.deepEqual(layout(russian), layout(homepage), 'English and Russian should use the same sections and demo sections.');
 assert.match(russian, /<html lang="ru"/);
-assert.match(russian, /Переговоры об окладе/);
-assert.match(russian, /Ваше предложение уже на верхней границе/);
+assert.match(russian, /Переговоры о зарплате/);
+assert.match(russian, /Это верхняя граница нашей вилки/);
+assert.equal([...russian.matchAll(/data-example=/g)].length, [...homepage.matchAll(/data-example=/g)].length);
 assert.match(footer(russian, new URL('/ru', siteUrl)), /data-careersim-language/);
 assert.match(expected, /data-careersim-language/);
 assert.doesNotMatch(homepage.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? '', /data-careersim-language/);
 assert.match(homepage, /Перейти на русский/);
 assert.match(homepage, /Остаться на английском/);
 assert.doesNotMatch(russian, /data-suggestion hidden/);
-console.log('English and Russian homepages share their sections, preview tabs, and footer language controls.');
+console.log('English and Russian homepages share their sections, scenario picker, and footer language controls.');
 
 const business = await readFile(new URL('business/index.html', output), 'utf8');
 const russianBusiness = await readFile(new URL('ru/business/index.html', output), 'utf8');
@@ -53,7 +60,8 @@ for (const html of [business, russianBusiness]) {
 assert.match(business, /href="\/ru\/business" hreflang="ru"[^>]*>Перейти на русский/);
 assert.doesNotMatch(russianBusiness, /data-suggestion hidden/);
 assert.match(russianBusiness, /<altcha-widget[^>]*language="ru"/);
-assert.match(russianBusiness, /Расскажите о своей задаче/);
+assert.match(russianBusiness, /Запрос на возврат/);
+assert.match(russianBusiness, /Проверьте заявку/);
 assert.match(russianBusiness, /Отправить заявку/);
 assert.match(russianBusiness, /Заявка отправлена/);
 console.log('Both business pages share their layout, switch between localized routes, and use the same contact handler.');
@@ -72,18 +80,26 @@ for (const [page, title] of legalPages) {
   const [englishLegal, russianLegal] = await Promise.all([englishPath, russianPath].map(path =>
     readFile(new URL(`${path.slice(1)}/index.html`, output), 'utf8'),
   ));
-  const articleTags = html => html.match(/<article class="legal-content">([\s\S]*?)<\/article>/)?.[1]
+  const articleTags = html => html.match(/<article class="legal-content"[^>]*>([\s\S]*?)<\/article>/)?.[1]
     .match(/<\/?(?:h2|h3|ul|li|p|strong|a)\b[^>]*>/g)
     ?.map(tag => tag.replace(/ [^>]+/, ''));
   assert.ok(articleTags(englishLegal));
   assert.deepEqual(articleTags(russianLegal), articleTags(englishLegal), `${page} translations differ in structure.`);
   assert.match(russianLegal, /<html lang="ru"/);
-  assert.ok(russianLegal.includes(`<h1 id="legal-title">${title}</h1>`));
-  for (const [html, url, homeFooter] of [
-    [englishLegal, englishUrl, expected],
-    [russianLegal, russianUrl, russianFooter],
+  const heading = russianLegal.match(/<h1 id="legal-title">([\s\S]*?)<\/h1>/)?.[1];
+  assert.equal(heading?.replace(/<[^>]+>/g, ''), title);
+  const sectionIds = html => [...html.matchAll(/<h2\b[^>]*>/g)]
+    .map(([tag]) => tag.match(/\bid="([^"]+)"/)?.[1]);
+  const ids = sectionIds(englishLegal);
+  assert.ok(ids.length && ids.every(Boolean));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(sectionIds(russianLegal), ids, 'Legal section links must survive language switching.');
+  for (const [html, url, homeFooter, homeHtml, homeUrl] of [
+    [englishLegal, englishUrl, expected, homepage, siteUrl],
+    [russianLegal, russianUrl, russianFooter, russian, new URL('/ru', siteUrl)],
   ]) {
     const markup = footer(html, url);
+    assert.deepEqual(mainNavigation(html, url), mainNavigation(homeHtml, homeUrl), `${url} navigation differs from its homepage.`);
     assert.ok(html.includes(`rel="canonical" href="${url}"`));
     assert.ok(html.includes(`hreflang="en" href="${englishUrl}"`));
     assert.ok(html.includes(`hreflang="ru" href="${russianUrl}"`));
