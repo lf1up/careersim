@@ -28,22 +28,16 @@ jobs:
       # longer part of the runtime. Remove their audit coverage entirely once
       # the directories are deleted.
       matrix:
-        include:
-          - package: api
-            pnpm-version: 10.29.3
-          - package: web
-            pnpm-version: 10.13.1
-          - package: landing
-            pnpm-version: 10.13.1
+        package: [api, web, landing]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: ${{ matrix.pnpm-version }}
+          package_json_file: ${{ matrix.package }}/package.json
           run_install: false
 
       - name: Set up Node.js
@@ -86,6 +80,9 @@ jobs:
       # - CVE-2026-45833 (post-auth RCE via update_collection)
       # - CVE-2026-45830 (cross-tenant IDOR)
       # - CVE-2026-45831 (RBAC ignores resource context)
+      # Pillow CVE-2026-137940 affects ImageMath division. Pillow 13.1.0
+      # contains the fix and is pending release on PyPI. Remove this exception
+      # once the patched release is available.
       # The export is already a hashed lock. pip would re-resolve it and reject
       # pillow==13.0.0 because Gradio still requires pillow<13.
       - name: Audit dependencies
@@ -94,7 +91,8 @@ jobs:
             --ignore-vuln PYSEC-2026-311 \
             --ignore-vuln CVE-2026-45830 \
             --ignore-vuln CVE-2026-45831 \
-            --ignore-vuln CVE-2026-45833
+            --ignore-vuln CVE-2026-45833 \
+            --ignore-vuln CVE-2026-137940
 
   secrets:
     name: Secret scan (gitleaks)
