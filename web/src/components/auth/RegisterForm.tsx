@@ -109,7 +109,7 @@ export const RegisterForm: React.FC = () => {
             onSubmit={handleVerify}
             onResend={handleResend}
             onBack={() => setStep({ kind: 'form' })}
-            submitLabel="Finish signup"
+            submitLabel={t("Finish signup")}
           />
         </div>
       </div>
@@ -126,7 +126,7 @@ export const RegisterForm: React.FC = () => {
             <span className="text-secondary-600 dark:text-secondary-400">
               {t("Already a member?")}{' '}
               <Link href={loginHref} className="underline text-primary-600 dark:text-primary-400">
-                sign in
+                {t("sign in")}
               </Link>
             </span>
           }
@@ -175,7 +175,7 @@ export const RegisterForm: React.FC = () => {
                     setPassword(e.target.value);
                     setPasswordError(null);
                   }}
-                  hint="Minimum 8 characters"
+                  hint={t("Minimum 8 characters")}
                 />
                 <RetroInput
                   label={t("Confirm password")}

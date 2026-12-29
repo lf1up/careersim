@@ -1,8 +1,7 @@
 'use client';
 
-import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import React, { useState } from 'react';
-import { format } from 'date-fns';
 
 import { LanguageMenu } from '@/components/layout/LanguageMenu';
 import { BillingPanel } from '@/components/billing/BillingPanel';
@@ -41,6 +40,7 @@ export const ProfilePage: React.FC = () => {
 // Account summary
 
 const AccountSummaryCard: React.FC = () => {
+  const locale = useLocale();
   const t = useTranslate();
   const { user } = useAuth();
   if (!user) return null;
@@ -84,7 +84,7 @@ const AccountSummaryCard: React.FC = () => {
         <div>
           <dt className="font-semibold text-retro-ink dark:text-retro-ink-dark">{t("Member since")}</dt>
           <dd className="font-monoRetro text-retro-ink dark:text-retro-ink-dark">
-            {format(new Date(user.created_at), 'MMM d, yyyy')}
+            {new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(user.created_at))}
           </dd>
         </div>
       </dl>
@@ -344,7 +344,7 @@ const PasswordCard: React.FC = () => {
           minLength={8}
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          hint="Minimum 8 characters"
+          hint={t("Minimum 8 characters")}
         />
         <RetroInput
           label={t("Confirm new password")}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslate } from '@/contexts/LocaleContext';
-import { goalCountLabel, localizedPath, type SiteLocale } from '@/lib/locales';
+import { defaultLocale, goalCountLabel, localeSettings, localizedPath, siteLocale, siteLocales, type SiteLocale } from '@/lib/locales';
 import { useLocalizedRouter } from '@/lib/use-localized-router';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from '@/components/layout/LocalizedLink';
@@ -111,7 +111,7 @@ export function SimulationDetailClient({
 
   const createSessionAndNavigate = async () => {
     try {
-      const session = practiceChoice || locale === 'ru'
+      const session = practiceChoice || locale !== defaultLocale
         ? await apiClient.createSession(simulation.slug, practiceLocale)
         : await apiClient.createSession(simulation.slug);
       router.push(`/sessions/${session.id}`);
@@ -204,7 +204,7 @@ export function SimulationDetailClient({
               {simulation.title}
             </h1>
             <p className="text-sm font-monoRetro text-secondary-600 dark:text-secondary-400">
-              {locale === 'ru' ? 'Собеседник' : 'with'}{' '}
+              {t('with')}{' '}
               <span className="font-semibold text-retro-ink dark:text-retro-ink-dark">
                 {simulation.persona_name}
               </span>
@@ -223,7 +223,7 @@ export function SimulationDetailClient({
             </RetroBadge>
             {typeof simulation.estimated_duration_minutes === 'number' && (
               <RetroBadge color="default">
-                ~{simulation.estimated_duration_minutes} {locale === 'ru' ? 'мин' : 'min'}
+                ~{simulation.estimated_duration_minutes} {t('min')}
               </RetroBadge>
             )}
             {simulation.conversation_goals.length > 0 && (
@@ -255,14 +255,13 @@ export function SimulationDetailClient({
 
           {allowStart && isAuthenticated && (
             <label className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold">
-              {locale === 'ru' ? 'Язык разговора' : 'Practice language'}
+              {t("Practice language")}
               <select
                 className="retro-input"
                 value={practiceLocale}
-                onChange={event => setPracticeChoice(event.target.value === 'ru' ? 'ru' : 'en')}
+                onChange={event => setPracticeChoice(siteLocale(event.target.value))}
               >
-                <option value="en" lang="en">English</option>
-                <option value="ru" lang="ru">Русский</option>
+                {siteLocales.map(value => <option key={value} value={value} lang={value}>{localeSettings[value].name}</option>)}
               </select>
             </label>
           )}
@@ -400,7 +399,7 @@ export function SimulationDetailClient({
           <p className="text-sm text-retro-ink dark:text-retro-ink-dark">
             {t("Your latest session is already")}{' '}
             <span className="font-semibold">{simulation.title}</span>.{' '}
-            {locale === 'ru' ? 'Вернитесь к разговору или начните новую сессию.' : "You can return to that conversation, or start a new one if you're sure."}
+            {t("You can return to that conversation, or start a new one if you're sure.")}
           </p>
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <Button

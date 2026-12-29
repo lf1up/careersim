@@ -61,7 +61,7 @@ function expiresInToSeconds(value: string | undefined): number | undefined {
 
 function buildLinkUrl(webAppUrl: string, path: string, token: string, locale?: Locale): string {
   const base = webAppUrl.replace(/\/$/, '');
-  return `${base}${locale === 'ru' ? '/ru' : ''}${path}?token=${encodeURIComponent(token)}`;
+  return `${base}${locale && locale !== 'en' ? `/${locale}` : ''}${path}?token=${encodeURIComponent(token)}`;
 }
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, opts) => {

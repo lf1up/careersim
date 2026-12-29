@@ -118,7 +118,7 @@ export const Navbar: React.FC = () => {
                   {t(item.label)}
                   {item.badge ? (
                     <RetroBadge color="yellow" className="px-1.5 py-0 text-[10px] leading-4 shadow-none">
-                      {item.badge}
+                      {t(item.badge)}
                     </RetroBadge>
                   ) : null}
                 </Link>
@@ -229,7 +229,7 @@ export const Navbar: React.FC = () => {
                   {t(item.label)}
                   {item.badge ? (
                     <RetroBadge color="yellow" className="px-1.5 py-0 text-[10px] leading-4 shadow-none">
-                      {item.badge}
+                      {t(item.badge)}
                     </RetroBadge>
                   ) : null}
                 </Link>

@@ -1,3 +1,4 @@
+import { getTranslate } from '@/lib/i18n';
 import { localizedPath, siteLocale } from '@/lib/locales';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -34,11 +35,12 @@ export async function generateMetadata({
   const { slug: routeParam, locale: rawLocale } = await params;
   const locale = siteLocale(rawLocale);
   const slug = decodeSlug(routeParam);
+  const t = getTranslate(locale);
   if (slug.includes(':')) {
     return metadataFor({
-      title: locale === 'ru' ? 'Сведения о симуляции' : 'Simulation details',
+      title: t('Simulation details'),
       locale,
-      description: 'Details for a private simulation you have access to.',
+      description: t('Details for a private simulation you have access to.'),
       path: `/simulations/${encodeURIComponent(slug)}`,
       robots: { index: false, follow: false },
     });
@@ -47,9 +49,9 @@ export async function generateMetadata({
 
   if (!simulation) {
     return metadataFor({
-      title: locale === 'ru' ? 'Симуляция не найдена' : 'Simulation not found',
+      title: t('Simulation not found'),
       locale,
-      description: 'This career simulation could not be found.',
+      description: t('This career simulation could not be found.'),
       path: `/simulations/${slug}`,
       robots: { index: false, follow: false },
     });
@@ -60,7 +62,7 @@ export async function generateMetadata({
   );
 
   return metadataFor({
-    title: locale === 'ru' ? simulation.title : `${simulation.title} simulation`,
+    title: t('{title} simulation', { title: simulation.title }),
     locale,
     languages: true,
     description,

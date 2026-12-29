@@ -19,6 +19,7 @@ import robots from './robots';
 import { GET as llms } from './llms.txt/route';
 import { generateMetadata as contactMetadata } from './[locale]/(public)/contact/page';
 import { generateMetadata as pricingMetadata } from './[locale]/(public)/pricing/page';
+import { generateMetadata as analyticsMetadata } from './[locale]/(app)/analytics/layout';
 import { POST as publishWebhook } from './api/revalidate/route';
 
 beforeEach(() => {
@@ -110,6 +111,12 @@ it('gives Contact and Pricing their own canonical URLs', async () => {
   expect((await pricingMetadata(russian)).alternates?.canonical).toBe(absoluteUrl('/ru/pricing'));
 });
 
+it('gets analytics metadata from the same catalog as the interface', async () => {
+  expect((await analyticsMetadata({ params: Promise.resolve({ locale: 'ru' }) })).title).toBe('Аналитика');
+  expect((await analyticsMetadata({ params: Promise.resolve({ locale: 'en' }) })).title).toBe('Analytics');
+  expect((await analyticsMetadata({ params: Promise.resolve({ locale: 'unsupported' }) })).title).toBe('Analytics');
+});
+
 it('does not advertise blog routes before Ghost is configured', async () => {
   vi.stubEnv('NEXT_PUBLIC_BLOG_ENABLED', 'true');
   vi.mocked(isGhostConfigured).mockReturnValue(false);
@@ -119,7 +126,7 @@ it('does not advertise blog routes before Ghost is configured', async () => {
   expect(getPosts).not.toHaveBeenCalled();
 });
 
-it('classifies every current page route as public, private, or dynamic public content', () => {
+it('classifies every current page route, including the 404 fallback', () => {
   vi.stubEnv('LANDING_ORIGIN', 'http://landing.internal');
   vi.stubEnv('NEXT_PUBLIC_BLOG_ENABLED', 'true');
   vi.stubEnv('NEXT_PUBLIC_PRICING_ENABLED', 'true');
@@ -129,7 +136,7 @@ it('classifies every current page route as public, private, or dynamic public co
   for (const file of files) {
     if (typeof file !== 'string' || !/(^|\/)page\.tsx$/.test(file)) continue;
     const route = '/' + file.split('/').slice(0, -1).filter(part => !part.startsWith('(') && part !== '[locale]').join('/');
-    expect(publicPaths.has(route) || privatePrefixes.some(prefix => route === prefix || route.startsWith(prefix + '/')), `Unclassified page route: ${route}`).toBe(true);
+    expect(route === '/[...missing]' || publicPaths.has(route) || privatePrefixes.some(prefix => route === prefix || route.startsWith(prefix + '/')), `Unclassified page route: ${route}`).toBe(true);
   }
 });
 

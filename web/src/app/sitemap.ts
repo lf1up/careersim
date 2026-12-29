@@ -4,8 +4,8 @@ import { isBlogEnabled } from '@/lib/blog';
 import { crawlableSimulations, publicCrawlPages } from '@/lib/crawl-pages';
 import { getAllPosts, type GhostPost } from '@/lib/ghost';
 import { listPublicSimulations } from '@/lib/public-api';
-import { localizedPath } from '@/lib/locales';
-import { absoluteUrl } from '@/lib/seo';
+import { localizedPath, siteLocales } from '@/lib/locales';
+import { absoluteUrl, languageAlternates } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -18,11 +18,9 @@ function postLastModified(post: GhostPost): Date | undefined {
 }
 
 function translatedEntries(path: string, priority: number, changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'] = 'weekly'): MetadataRoute.Sitemap {
-  const en = absoluteUrl(path);
-  const ru = absoluteUrl(localizedPath(path, 'ru'));
-  const languages = { en, ru, 'x-default': en };
-  return [en, ru].map(url => ({
-    url, priority, changeFrequency, alternates: { languages },
+  const languages = languageAlternates(path);
+  return siteLocales.map(locale => ({
+    url: absoluteUrl(localizedPath(path, locale)), priority, changeFrequency, alternates: { languages },
   }));
 }
 

@@ -65,3 +65,13 @@ Start the usual local API, agent, and Next.js services from this branch. For a s
 1. Open `http://localhost:3000/` in a fresh browser session with Russian as the preferred language. Choose to stay on English, reload, and use the footer menu to open the Russian landing. Compare its sections and demo tabs with English.
 2. Open the Russian catalog, register, and start the behavioral interview in Russian. Check the email, first reply, and a follow-up. Open the report after sending a message.
 3. Open the app footer's language selector and switch to English. Check that it opens the English version of the current page. Reopen the same session and check that the conversation and debrief still use Russian.
+
+## Adding a language
+
+Keep copy in the catalogs and pass the route locale into the translator. In Next.js, server pages and `generateMetadata` use `getTranslate(locale)`. Client components use `useTranslate()` from the same catalog. English source messages also serve as fallback labels. Use named placeholders for formatted values, and use `Intl` for numbers, dates, and plural categories.
+
+The landing and platform deploy independently. Register an enabled language in [the landing locale settings](../landing/src/lib/landing-locales.ts), [the platform locale settings](../web/src/lib/locales.ts), and [the API locale schema](../api/src/agent/locales.ts). Add the Astro and Next.js catalogs, authored legal pages, and [account email copy](../api/src/modules/auth/auth.copy.ts). The landing home and business routes, language menus, and platform locale routing derive their paths from those settings. Keep legal document section IDs stable so switching languages preserves deep links.
+
+Add simulation and persona translations before enabling practice in a language. Confirm the agent can open a conversation, respond, and give feedback in that language. The app keeps the interface language and the session's saved practice language independent. Voice capability is enabled separately.
+
+Creator extends the platform translator with its own messages through the plugin SDK. For this branch, pair the platform with the matching `feature/internationalization` revision of [careersim-studio](https://github.com/lf1up/careersim-studio) when building with Creator enabled.

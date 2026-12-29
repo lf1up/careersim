@@ -108,7 +108,7 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
           maxLength={6}
           placeholder="123456"
           className="tracking-[0.5em] text-center"
-          hint="The code expires in 10 minutes."
+          hint={t("The code expires in 10 minutes.")}
         />
 
         <FormErrorAlert error={error} fallbackTitle={t("Couldn't verify code")} />
@@ -125,9 +125,9 @@ export const VerifyCodeCard: React.FC<VerifyCodeCardProps> = ({
               disabled={resent !== 'idle'}
               className="underline text-primary-600 dark:text-primary-400 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {resent === 'idle' && 'Resend code'}
-              {resent === 'sending' && 'Sending…'}
-              {resent === 'sent' && 'Code re-sent'}
+              {resent === 'idle' && t("Resend code")}
+              {resent === 'sending' && t("Sending…")}
+              {resent === 'sent' && t("Code re-sent")}
             </button>
           ) : (
             <span />

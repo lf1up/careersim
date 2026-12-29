@@ -11,6 +11,7 @@
  * so the two spaces do not collide.
  */
 import type { PracticeLocale } from '../agent/locales.js';
+export { localeSchema, type Locale } from '../agent/locales.js';
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AgentClient } from '../agent/client.js';

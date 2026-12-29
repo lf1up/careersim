@@ -1,10 +1,12 @@
 'use client';
 
-import { useTranslate } from '@/contexts/LocaleContext';
+import { defaultLocale } from '@/lib/locales';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from '@/components/layout/LocalizedLink';
 import { ApiError } from '@/lib/api';
 import { isPricingEnabled } from '@/lib/pricing';
+import type { SiteLocale } from '@/lib/locales';
 import { getBillingAccount, refreshBillingAccount, createBillingPortal, scheduleBillingChange, getProAccess, fetchPlanCatalog, money, windowLabel, resumeFreemiusActivation, type BillingAccount, type BillingChoice, type PlanCatalogResponse } from '@/lib/billing';
 import { RetroCard } from '@/components/ui/RetroCard';
 import { RetroAlert } from '@/components/ui/RetroBadge';
@@ -12,8 +14,8 @@ import { Button } from '@/components/ui/Button';
 import { RetroInput } from '@/components/ui/RetroInput';
 
 const proBenefits = ['Guidance and support from the development team', 'Chat directly with the developers', "Help decide the project's future together", 'Early access to upcoming features, including MCP and API access'];
-function dateLabel(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value));
+function dateLabel(value: string, locale: SiteLocale): string {
+  return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value));
 }
 function statusLabel(account: BillingAccount): string {
   if (account.billingConflict) return 'Billing needs review.';
@@ -27,6 +29,7 @@ function statusLabel(account: BillingAccount): string {
 }
 
 export function BillingPanel() {
+  const locale = useLocale();
   const t = useTranslate();
   const [account, setAccount] = useState<BillingAccount | null>(null);
   const [catalog, setCatalog] = useState<PlanCatalogResponse | null>(null);
@@ -49,7 +52,7 @@ export function BillingPanel() {
       setLostAuth(true);
       setAccount(null);
       setChannel(null);
-    } else setError(failure instanceof ApiError || failure instanceof Error && failure.name !== 'ZodError' ? failure.message : t("Billing is temporarily unavailable. Please try again."));
+    } else setError(t(failure instanceof ApiError || failure instanceof Error && failure.name !== 'ZodError' ? failure.message : "Billing is temporarily unavailable. Please try again."));
   }, [t]);
   const accept = useCallback(async (result: BillingAccount) => {
     // A verified change refetches all current counters and entitlement facts.
@@ -132,7 +135,7 @@ export function BillingPanel() {
     setBusy(true); setError(null); setNotice(null);
     try {
       const result = await scheduleBillingChange(nextChoice);
-      setNotice(`Change scheduled for ${dateLabel(result.effectiveAt)} UTC.`);
+      setNotice(t("Change scheduled for {date} UTC.").replace('{date}', dateLabel(result.effectiveAt, locale)));
       await accept(await getBillingAccount());
     } catch (failure) { handleFailure(failure); }
     finally { if (mounted.current) setBusy(false); }
@@ -140,6 +143,7 @@ export function BillingPanel() {
 
   const chosenPlan = catalog?.plans.find(plan => plan.tier === nextChoice.tier);
   const chosenPrice = chosenPlan?.prices.find(price => price.interval === nextChoice.interval);
+  const nextInterval = t(nextChoice.interval === 'year' ? "yearly" : "monthly");
   const usageLabels = { sessions: 'New sessions', chatMessages: 'Text messages', customSimulations: 'Saved custom simulations', customPersonas: 'Saved custom personas', voice: 'Voice minutes today' };
   const canChange = !account?.billingConflict && !!account?.planChangesAvailable && chosenPlan?.availability === 'available' && chosenPrice && account.paidThrough && (nextChoice.tier !== account.tier || nextChoice.interval !== account.interval);
   return <section id="billing" aria-label={t("Billing")} className="scroll-mt-6">
@@ -159,20 +163,31 @@ export function BillingPanel() {
         </RetroAlert>}
         <div className="space-y-2" aria-live="polite">
           <p className="font-retro text-lg">{account.tier === 'free' ? t("Free") : account.tier === 'plus' ? 'Plus' : 'Pro'}</p>
-          <p>{statusLabel(account)}</p>
+          <p>{t(statusLabel(account))}</p>
           <ul className="list-disc pl-5 text-sm"><li>{t("Creator plugin access for custom personas and simulations")}</li></ul>
           {account.interval && <p>{t("Current billing:")} {account.interval === 'year' ? t("Yearly") : t("Monthly")}</p>}
-          {account.accessThrough && <p>{account.reason === 'grace' ? t("Grace access through") : t("Paid access through")} {dateLabel(account.accessThrough)} UTC.{account.reason === 'paid' && account.renews && !account.cancelAtPeriodEnd ? ' Renewal is automatic.' : ''}</p>}
-          {account.pendingChange && <p>{t("Scheduled:")} {account.pendingChange.choice.tier === 'plus' ? 'Plus' : 'Pro'}, {account.pendingChange.choice.interval === 'year' ? 'yearly' : 'monthly'} on {dateLabel(account.pendingChange.effectiveAt)} UTC.</p>}
+          {account.accessThrough && <p>{t(account.reason === 'grace' ? "Grace access through {date} UTC." : "Paid access through {date} UTC.").replace('{date}', dateLabel(account.accessThrough, locale))}{account.reason === 'paid' && account.renews && !account.cancelAtPeriodEnd && <> {t("Renewal is automatic.")}</>}</p>}
+          {account.pendingChange && <p>{t("Scheduled: {plan}, {interval} on {date} UTC.")
+            .replace('{plan}', account.pendingChange.choice.tier === 'plus' ? 'Plus' : 'Pro')
+            .replace('{interval}', t(account.pendingChange.choice.interval === 'year' ? "yearly" : "monthly"))
+            .replace('{date}', dateLabel(account.pendingChange.effectiveAt, locale))}</p>}
         </div>
         <section aria-label={t("Practice allowances")} className="space-y-3 border-y-2 border-black/20 dark:border-white/20 py-4">
           <h3 className="font-semibold">{t("Practice allowances")}</h3>
-          <p className="text-sm">{t("Sessions reset per")} {windowLabel(account.limits.sessionsWindowMs)}; text messages per {windowLabel(account.limits.chatWindowMs)}. Voice resets at midnight UTC. Saved items are owned totals, not monthly credits.</p>
+          <p className="text-sm">{t("Sessions reset per {sessions}; text messages per {messages}. Voice resets at midnight UTC. Saved items are owned totals, not monthly credits.")
+            .replace('{sessions}', windowLabel(account.limits.sessionsWindowMs, locale))
+            .replace('{messages}', windowLabel(account.limits.chatWindowMs, locale))}</p>
           <dl className="space-y-3 text-sm">
             {(Object.keys(usageLabels) as Array<keyof typeof usageLabels>).map(key => {
               const metric = account.usage[key];
               const limit = key === 'sessions' ? account.limits.sessionsCreateMax : key === 'chatMessages' ? account.limits.chatMessagesMax : key === 'customSimulations' ? account.limits.customSimulationsMax : key === 'customPersonas' ? account.limits.customPersonasMax : account.limits.voiceDailyMinutes;
-              return <div key={key} className="flex justify-between gap-3 flex-wrap"><dt>{usageLabels[key]}</dt><dd className="font-monoRetro text-right">{metric ? `${Number(metric.used.toFixed(2)).toLocaleString('en-US')} / ${metric.limit.toLocaleString('en-US')}` : `Usage temporarily unavailable / ${limit.toLocaleString('en-US')}`}{metric?.resetAt && <span className="block text-xs font-sans">{t("Resets")} {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(metric.resetAt))} UTC</span>}</dd></div>;
+              return <div key={key} className="flex justify-between gap-3 flex-wrap">
+                <dt>{t(usageLabels[key])}</dt>
+                <dd className="font-monoRetro text-right">
+                  {metric ? `${Number(metric.used.toFixed(2)).toLocaleString(locale)} / ${metric.limit.toLocaleString(locale)}` : t("Usage temporarily unavailable / {limit}").replace('{limit}', limit.toLocaleString(locale))}
+                  {metric?.resetAt && <span className="block text-xs font-sans">{t("Resets {date} UTC").replace('{date}', new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(metric.resetAt)))}</span>}
+                </dd>
+              </div>;
             })}
           </dl>
           <p className="text-sm">{t("Changes to your plan keep existing usage. Saved content stays available after a downgrade; delete saved items to free inventory slots.")}</p>
@@ -193,15 +208,21 @@ export function BillingPanel() {
           </form>}
         {!account.billingConflict && account.interval && (account.planChangesAvailable && catalog ? <section aria-label={t("Change plan")} className="space-y-3">
           <h3 className="font-semibold">{t("Next renewal")}</h3>
-          <label className="block text-sm">{t("Next plan")}<select className="block w-full p-2 border-2 border-black bg-white text-black" value={nextChoice.tier} onChange={event => setNextChoice({ ...nextChoice, tier: event.target.value === 'pro' ? 'pro' : 'plus' })}>{catalog.plans.filter(plan => plan.tier !== 'free').map(plan => <option key={plan.tier} value={plan.tier} disabled={plan.availability !== 'available'}>{plan.name}{plan.availability !== 'available' ? ' (unavailable)' : ''}</option>)}</select></label>
+          <label className="block text-sm">{t("Next plan")}<select className="block w-full p-2 border-2 border-black bg-white text-black" value={nextChoice.tier} onChange={event => setNextChoice({ ...nextChoice, tier: event.target.value === 'pro' ? 'pro' : 'plus' })}>{catalog.plans.filter(plan => plan.tier !== 'free').map(plan => <option key={plan.tier} value={plan.tier} disabled={plan.availability !== 'available'}>{plan.availability === 'available' ? plan.name : t("{plan} (unavailable)").replace('{plan}', plan.name)}</option>)}</select></label>
           <label className="block text-sm">{t("Next billing interval")}<select className="block w-full p-2 border-2 border-black bg-white text-black" value={nextChoice.interval} onChange={event => setNextChoice({ ...nextChoice, interval: event.target.value === 'year' ? 'year' : 'month' })}><option value="month">{t("Monthly")}</option><option value="year">{t("Yearly")}</option></select></label>
-          {account.paidThrough && chosenPrice && <p className="text-sm">{t("Changes take effect on")} {dateLabel(account.paidThrough)} UTC. Your next full charge is {money(chosenPrice.amountCents)} USD, before applicable taxes, {nextChoice.interval === 'year' ? 'billed yearly and auto-renewing each year' : 'billed monthly and auto-renewing each month'}. Current benefits continue until then.</p>}
-          <Button disabled={!canChange || busy} onClick={change}>{t("Schedule")} {chosenPlan?.name ?? 'plan'} {nextChoice.interval === 'year' ? 'yearly' : 'monthly'} for {money(chosenPrice?.amountCents ?? 0)}</Button>
-        </section> : <p className="text-sm">For tier or billing interval changes, <Link href="/contact?reason=general" className="underline">contact us</Link>. Your current paid period stays in place.</p>)}
+          {account.paidThrough && chosenPrice && <p className="text-sm">{t("Changes take effect on {date} UTC. Your next full charge is {price} USD, before applicable taxes, {renewal}. Current benefits continue until then.")
+            .replace('{date}', dateLabel(account.paidThrough, locale))
+            .replace('{price}', money(chosenPrice.amountCents, locale))
+            .replace('{renewal}', t(nextChoice.interval === 'year' ? "billed yearly and auto-renewing each year" : "billed monthly and auto-renewing each month"))}</p>}
+          <Button disabled={!canChange || busy} onClick={change}>{t("Schedule {plan} {interval} for {price}")
+            .replace('{plan}', chosenPlan?.name ?? t("plan"))
+            .replace('{interval}', nextInterval)
+            .replace('{price}', money(chosenPrice?.amountCents ?? 0, locale))}</Button>
+        </section> : <p className="text-sm">{t("For tier or billing interval changes,")} <Link href="/contact?reason=general" className="underline">{t("contact us")}</Link>. {t("Your current paid period stays in place.")}</p>)}
         <section aria-label={t("Pro benefits")} className="space-y-3 border-t-2 border-black/20 dark:border-white/20 pt-5">
           <h3 className="font-semibold">Pro</h3>
-          <ul className="list-disc pl-5 text-sm space-y-2">{proBenefits.map(benefit => <li key={benefit}>{benefit}</li>)}</ul>
-          {channel && account.proAccess ? <><p className="text-sm whitespace-pre-line">{channel.instructions}</p><a className="font-semibold underline" href={channel.channelUrl} target="_blank" rel="noopener noreferrer">{t("Open Pro channel")}</a></> : <p className="text-sm">{t("The private channel is available after Pro membership is verified.")}</p>}
+          <ul className="list-disc pl-5 text-sm space-y-2">{proBenefits.map(benefit => <li key={benefit}>{t(benefit)}</li>)}</ul>
+          {channel && account.proAccess ? <><p className="text-sm whitespace-pre-line">{locale !== defaultLocale ? t("Contact the development team through the private channel to verify your membership. Membership is checked against your current Pro access.") : channel.instructions}</p><a className="font-semibold underline" href={channel.channelUrl} target="_blank" rel="noopener noreferrer">{t("Open Pro channel")}</a></> : <p className="text-sm">{t("The private channel is available after Pro membership is verified.")}</p>}
           {channelError && <p role="alert" className="text-sm">{channelError} <Link href="/contact?reason=pro" className="underline">{t("Contact the team")}</Link></p>}
         </section>
         <p className="text-sm"><Link href="/contact?reason=higher-limits" className="font-semibold underline">{t("Need higher limits? Contact us to discuss your needs.")}</Link></p>

@@ -79,7 +79,7 @@ export const MagicLinkCallback: React.FC = () => {
           {status.kind === 'error' && (
             <div className="space-y-4">
               <RetroAlert tone="error" title={t("Can't sign you in")}>
-                {status.message}
+                {t(status.message)}
               </RetroAlert>
               <div className="flex gap-3">
                 <Link href="/login" className="flex-1">

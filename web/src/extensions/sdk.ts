@@ -15,6 +15,9 @@ export {
 export { readSse } from '@/lib/sse';
 export type { DebriefReport, GoalProgress, Message } from '@/lib/types';
 export { useAuth } from '@/contexts/AuthContext';
+export { useLocale, useTranslate } from '@/contexts/LocaleContext';
+export { default as LocalizedLink } from '@/components/layout/LocalizedLink';
+export { useLocalizedRouter } from '@/lib/use-localized-router';
 export { RequireAuth } from '@/components/auth/RequireAuth';
 
 export { Button } from '@/components/ui/Button';

@@ -1,7 +1,8 @@
 'use client';
 
-import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import React, { useMemo, type ReactNode } from 'react';
+import { formatMessage } from '@/lib/locales';
 import type { DebriefReport } from '@/lib/types';
 import { RetroCard } from '@/components/ui/RetroCard';
 import { RetroPanel } from '@/components/ui/RetroPanel';
@@ -67,25 +68,26 @@ function BulletPanel({
 const VOICE_METRICS: {
   key: string;
   label: string;
-  format: (value: number) => string;
+  fractionDigits?: number;
+  valueFormat?: string;
 }[] = [
-  { key: 'user_avg_wpm', label: 'Your pace', format: (v) => `${Math.round(v)} wpm` },
+  { key: 'user_avg_wpm', label: 'Your pace', valueFormat: '{count} wpm' },
   {
     key: 'user_filler_density_per_100w',
     label: 'Fillers per 100 words',
-    format: (v) => v.toFixed(1),
+    fractionDigits: 1,
   },
-  { key: 'user_filler_count', label: 'Filler words', format: (v) => String(Math.round(v)) },
+  { key: 'user_filler_count', label: 'Filler words' },
   {
     key: 'user_avg_response_latency_sec',
     label: 'Avg response time',
-    format: (v) => `${v.toFixed(1)}s`,
+    fractionDigits: 1,
+    valueFormat: '{count}s',
   },
-  { key: 'longest_silence_sec', label: 'Longest silence', format: (v) => `${v.toFixed(1)}s` },
+  { key: 'longest_silence_sec', label: 'Longest silence', fractionDigits: 1, valueFormat: '{count}s' },
   {
     key: 'user_interrupt_count',
     label: 'Times you interrupted',
-    format: (v) => String(Math.round(v)),
   },
 ];
 
@@ -108,6 +110,7 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
   userLabel?: string;
 }) {
   const t = useTranslate();
+  const locale = useLocale();
   const userLabel = suppliedUserLabel ?? t("You");
   const messagesByIndex = useMemo(() => new Map(excerpts.map((m) => [m.order_index, m])), [excerpts]);
   const voiceEntries = report.voice ? VOICE_METRICS.filter((m) => typeof report.voice?.[m.key] === 'number') : [];
@@ -148,10 +151,15 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
         </div>
         {report.goal_outcome && (
           <p className="mt-5 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-            {t("Goals:")} {report.goal_outcome.achieved_required} of{' '}
-            {report.goal_outcome.required} required achieved
+            {formatMessage(t("Goals: {achieved} of {total} required achieved"), {
+              achieved: report.goal_outcome.achieved_required,
+              total: report.goal_outcome.required,
+            }, locale)}
             {report.goal_outcome.total > report.goal_outcome.required
-              ? ` · ${report.goal_outcome.achieved_total} of ${report.goal_outcome.total} overall`
+              ? ` · ${formatMessage(t("{achieved} of {total} overall"), {
+                  achieved: report.goal_outcome.achieved_total,
+                  total: report.goal_outcome.total,
+                }, locale)}`
               : ''}
           </p>
         )}
@@ -167,7 +175,7 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
                 className="border-2 border-black dark:border-retro-ink-dark bg-white dark:bg-retro-surface-dark p-4 shadow-retro-2 dark:shadow-retro-dark-2 space-y-2"
               >
                 <p className="text-[10px] font-monoRetro uppercase tracking-wider2 text-secondary-600 dark:text-secondary-400">
-                  {idx + 1}. {phase.phase || `Phase ${idx + 1}`}
+                  {idx + 1}. {phase.phase || formatMessage(t("Phase {count}"), { count: idx + 1 }, locale)}
                 </p>
                 <RetroBadge color="purple">{phase.tone}</RetroBadge>
                 {phase.note && (
@@ -206,7 +214,7 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <RetroBadge color={isUser ? 'yellow' : 'cyan'}>
-                      {isUser ? userLabel : message?.actor_name ?? personaName ?? 'Persona'}
+                      {isUser ? userLabel : message?.actor_name ?? personaName ?? t("Persona")}
                     </RetroBadge>
                     <span className="text-sm font-semibold text-retro-ink dark:text-retro-ink-dark">
                       {moment.label}
@@ -236,16 +244,23 @@ export function SessionReportView({ report, title, subtitle, actions, headerFoot
             {t("Measured during the voice call in this session.")}
           </p>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {voiceEntries.map((metric) => (
-              <div key={metric.key}>
-                <p className="text-[10px] font-monoRetro uppercase tracking-wider2 text-secondary-600 dark:text-secondary-400">
-                  {metric.label}
-                </p>
-                <p className="text-xl font-monoRetro text-retro-ink dark:text-retro-ink-dark mt-1">
-                  {metric.format(report.voice?.[metric.key] as number)}
-                </p>
-              </div>
-            ))}
+            {voiceEntries.map((metric) => {
+              const fractionDigits = metric.fractionDigits ?? 0;
+              const count = (report.voice?.[metric.key] as number).toLocaleString(locale, {
+                minimumFractionDigits: fractionDigits,
+                maximumFractionDigits: fractionDigits,
+              });
+              return (
+                <div key={metric.key}>
+                  <p className="text-[10px] font-monoRetro uppercase tracking-wider2 text-secondary-600 dark:text-secondary-400">
+                    {t(metric.label)}
+                  </p>
+                  <p className="text-xl font-monoRetro text-retro-ink dark:text-retro-ink-dark mt-1">
+                    {metric.valueFormat ? formatMessage(t(metric.valueFormat), { count }, locale) : count}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </RetroPanel>
       )}

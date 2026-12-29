@@ -1,3 +1,4 @@
+import { getTranslate } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 
@@ -9,16 +10,19 @@ import { SITE_NAME } from '@/lib/seo';
 // rendering for all (auth) pages.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: {
-    template: `%s | ${SITE_NAME}`,
-    default: 'Account access',
-  },
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const t = getTranslate((await params).locale);
+  return {
+    title: {
+      template: `%s | ${SITE_NAME}`,
+      default: t('Account access'),
+    },
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (

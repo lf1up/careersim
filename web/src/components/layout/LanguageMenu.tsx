@@ -1,9 +1,8 @@
 'use client';
 
 import { useLocale } from '@/contexts/LocaleContext';
-import { localizedPath, siteLocales, type SiteLocale } from '@/lib/locales';
-
-const names: Record<SiteLocale, string> = { en: 'English', ru: 'Русский' };
+import { getTranslate } from '@/lib/i18n';
+import { defaultLocale, localeSettings, localizedPath, prefixLocale, siteLocales, type SiteLocale } from '@/lib/locales';
 
 function savePreference(locale: SiteLocale) {
   try {
@@ -21,7 +20,7 @@ export function LanguageMenu({ pathname, variant = 'inline' }: { pathname?: stri
     <ul className={variant === 'inline' ? 'flex flex-wrap gap-3' : undefined}>
       {siteLocales.map(value => {
         const href = localizedPath(path, value);
-        const useRussianHome = value === 'ru' && href === path;
+        const useLocalizedHome = value !== defaultLocale && href === path;
         const current = value === locale;
         const className = variant === 'list'
           ? `block px-2 py-1 underline hover:bg-retro-muted dark:hover:bg-retro-paper-dark ${current ? 'font-bold' : ''}`
@@ -31,18 +30,18 @@ export function LanguageMenu({ pathname, variant = 'inline' }: { pathname?: stri
           <li key={value}>
             <a
               className={className}
-              href={useRussianHome ? '/ru' : href}
+              href={useLocalizedHome ? prefixLocale('/', value) : href}
               hrefLang={value}
               lang={value}
               aria-current={current ? 'true' : undefined}
               onClick={event => {
                 savePreference(value);
-                if (pathname && !useRussianHome) {
+                if (pathname && !useLocalizedHome) {
                   event.currentTarget.href = href + window.location.search + window.location.hash;
                 }
               }}
             >
-              {useRussianHome ? 'Русский · Главная' : names[value]}
+              {useLocalizedHome ? getTranslate(value)('{language} · Home', { language: localeSettings[value].name }) : localeSettings[value].name}
             </a>
           </li>
         );

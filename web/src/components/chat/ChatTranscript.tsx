@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 
@@ -286,16 +286,17 @@ const Bubble: React.FC<BubbleProps> = ({
 };
 
 function MessageTime({ createdAt }: { createdAt?: Message['created_at'] }) {
+  const locale = useLocale();
   const [firstShownAt] = useState(() => new Date().toISOString());
   const timestamp = createdAt ?? firstShownAt;
   const date = new Date(timestamp);
   return (
     <time
       dateTime={timestamp}
-      title={date.toLocaleString()}
+      title={date.toLocaleString(locale)}
       className="mt-1 block text-right text-xs leading-4 tabular-nums text-secondary-600 dark:text-secondary-400"
     >
-      {date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+      {date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}
     </time>
   );
 }

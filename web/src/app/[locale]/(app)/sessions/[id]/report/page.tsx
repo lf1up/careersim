@@ -1,12 +1,13 @@
 'use client';
 
-import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import React, { useEffect, useState } from 'react';
 import Link from '@/components/layout/LocalizedLink';
 import { useParams } from 'next/navigation';
 
 import { simulationLabel } from '@/extensions';
 import { apiClient, ApiError } from '@/lib/api';
+import { formatMessage, messageCountLabel, type SiteLocale } from '@/lib/locales';
 import type {
   DebriefReport,
   SessionDetail,
@@ -21,26 +22,25 @@ import { RetroAlert, RetroBadge } from '@/components/ui/RetroBadge';
 import { Button } from '@/components/ui/Button';
 import { GoalProgressSummary } from '@/components/chat/GoalProgressTracker';
 
-function formatDuration(totalSeconds: number | null | undefined): string | null {
+function formatDuration(
+  totalSeconds: number | null | undefined,
+  locale: SiteLocale,
+  t: (message: string) => string,
+): string | null {
   if (typeof totalSeconds !== 'number' || totalSeconds <= 0) return null;
   // Round first so values like 59.6 become 1m (not 0m 60s).
   const rounded = Math.round(totalSeconds);
   const minutes = Math.floor(rounded / 60);
   const seconds = rounded % 60;
-  if (minutes === 0) return `${seconds}s`;
-  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
-}
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
+  if (minutes === 0) return formatMessage(t("{count}s"), { count: seconds }, locale);
+  return seconds > 0
+    ? formatMessage(t("{minutes}m {seconds}s"), { minutes, seconds }, locale)
+    : formatMessage(t("{count}m"), { count: minutes }, locale);
 }
 
 export default function SessionReportPage() {
   const t = useTranslate();
+  const locale = useLocale();
   const params = useParams<{ id: string }>();
   const sessionId = params.id;
 
@@ -53,8 +53,8 @@ export default function SessionReportPage() {
   const [needsMessages, setNeedsMessages] = useState(false);
 
   useEffect(() => {
-    document.title = `Session Report | ${SITE_NAME}`;
-  }, []);
+    document.title = `${t("Session Report")} | ${SITE_NAME}`;
+  }, [t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,7 +136,7 @@ export default function SessionReportPage() {
     return (
       <div className="space-y-4">
         <RetroAlert tone="error" title={t("Report unavailable")}>
-          {error ?? 'Unknown error'}
+          {error ?? t("Unknown error")}
         </RetroAlert>
         <Link
           href={`/sessions/${sessionId}`}
@@ -149,7 +149,7 @@ export default function SessionReportPage() {
   }
 
   const report: DebriefReport = reportRes.report;
-  const duration = formatDuration(report.stats.duration_seconds);
+  const duration = formatDuration(report.stats.duration_seconds, locale, t);
 
   return (
     <div className="space-y-6 pt-2 pb-3 sm:pt-0 sm:pb-4 retro-fade-in">
@@ -188,9 +188,9 @@ export default function SessionReportPage() {
         }
         subtitle={
           <span className="font-monoRetro">
-            {t("Session report ·")} {report.stats.message_count} messages
-            {duration ? ` · ${duration}` : ''} · generated{' '}
-            {formatDate(report.generated_at)}
+            {t("Session report ·")} {messageCountLabel(report.stats.message_count, locale)}
+            {duration ? ` · ${duration}` : ''} ·{' '}
+            {formatMessage(t("generated {date}"), { date: new Date(report.generated_at).toLocaleString(locale) }, locale)}
           </span>
         }
         actions={

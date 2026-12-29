@@ -66,8 +66,7 @@ export const CheckYourInboxCard: React.FC<CheckYourInboxCardProps> = ({
     >
       <div className="space-y-4">
         <p className="text-sm text-retro-ink dark:text-retro-ink-dark">
-          {description ??
-            "Open the latest message from us and follow the link inside to continue. If it doesn't arrive within a minute or two, check your spam folder."}
+          {description ?? t("Open the latest message from us and follow the link inside to continue. If it doesn't arrive within a minute or two, check your spam folder.")}
         </p>
 
         <FormErrorAlert error={resendError} fallbackTitle={t("Couldn't resend")} />

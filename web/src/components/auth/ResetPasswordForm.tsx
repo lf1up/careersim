@@ -110,7 +110,7 @@ export const ResetPasswordForm: React.FC = () => {
                 setPassword(e.target.value);
                 setPasswordError(null);
               }}
-              hint="Minimum 8 characters"
+              hint={t("Minimum 8 characters")}
             />
             <RetroInput
               label={t("Confirm new password")}

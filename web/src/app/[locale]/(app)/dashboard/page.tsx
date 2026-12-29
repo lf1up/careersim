@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { simulationLabel } from '@/extensions';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiClient } from '@/lib/api';
+import { formatMessage, goalCountLabel, messageCountLabel } from '@/lib/locales';
 import type { AnalyticsOverview, SessionSummary, Simulation } from '@/lib/types';
 import {
   difficultyColor,
@@ -86,18 +87,19 @@ export default function DashboardPage() {
 
   const completionRate =
     overview && overview.goals.completion_rate !== null
-      ? `${Math.round(overview.goals.completion_rate * 100)}%`
+      ? overview.goals.completion_rate.toLocaleString(locale, { style: 'percent' })
       : '—';
   const goalsAchieved = overview
-    ? `${overview.goals.achieved}/${overview.goals.total}`
+    ? `${overview.goals.achieved.toLocaleString(locale)}/${overview.goals.total.toLocaleString(locale)}`
     : '—';
   const skillsSnapshot = overview?.reports.skill_averages ?? [];
+  const analyzedSessions = overview?.reports.analyzed_sessions ?? 0;
 
   return (
     <div className="space-y-6 pb-3 sm:pb-4 retro-fade-in">
       <RetroCard
         title={<span className="font-retro tracking-wider2">{t("WELCOME BACK")}</span>}
-        subtitle={user?.email ?? 'Loading user...'}
+        subtitle={user?.email ?? t("Loading user...")}
       >
         <p className="text-retro-ink dark:text-retro-ink-dark">
           {t("Pick a simulation to start a fresh chat, or continue one of your recent sessions.")}
@@ -121,7 +123,7 @@ export default function DashboardPage() {
             {t("Your sessions")}
           </p>
           <p className="text-3xl mt-2">
-            <ValueText value={sessionCount} />
+            <ValueText value={sessionCount.toLocaleString(locale)} />
           </p>
         </RetroCard>
         <RetroCard>
@@ -133,8 +135,10 @@ export default function DashboardPage() {
           </p>
           {overview && (
             <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400 mt-1">
-              {overview.goals.completed_sessions} of{' '}
-              {overview.goals.completable_sessions} sessions
+              {formatMessage(t("{completed} of {total} sessions"), {
+                completed: overview.goals.completed_sessions,
+                total: overview.goals.completable_sessions,
+              }, locale)}
             </p>
           )}
         </RetroCard>
@@ -151,7 +155,7 @@ export default function DashboardPage() {
             {t("Messages exchanged")}
           </p>
           <p className="text-3xl mt-2">
-            <ValueText value={totalMessages} />
+            <ValueText value={totalMessages.toLocaleString(locale)} />
           </p>
         </RetroCard>
       </div>
@@ -179,8 +183,13 @@ export default function DashboardPage() {
             ))}
           </div>
           <p className="mt-4 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-            Averaged from {overview?.reports.analyzed_sessions} analyzed session
-            {overview?.reports.analyzed_sessions === 1 ? '' : 's'}.
+            {formatMessage(
+              t(analyzedSessions === 1
+                ? "Averaged from {count} analyzed session."
+                : "Averaged from {count} analyzed sessions."),
+              { count: analyzedSessions },
+              locale,
+            )}
           </p>
         </RetroPanel>
       )}
@@ -195,9 +204,9 @@ export default function DashboardPage() {
       >
         {recentSessions.length === 0 ? (
           <p className="text-sm text-secondary-600 dark:text-secondary-400">
-            No sessions yet. Kick one off from the{' '}
+            {t("No sessions yet. Kick one off from the")}{' '}
             <Link href="/simulations" className="underline text-primary-600 dark:text-primary-400">
-              simulations page
+              {t("simulations page")}
             </Link>
             .
           </p>
@@ -229,15 +238,14 @@ export default function DashboardPage() {
                           </RetroBadge>
                           {typeof sim.goal_count === 'number' && sim.goal_count > 0 && (
                             <RetroBadge color="purple">
-                              {sim.goal_count} goal
-                              {sim.goal_count === 1 ? '' : 's'}
+                              {goalCountLabel(sim.goal_count, locale)}
                             </RetroBadge>
                           )}
                         </div>
                       )}
                       <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                        {s.message_count} messages · updated{' '}
-                        {new Date(s.updated_at).toLocaleString()}
+                        {messageCountLabel(s.message_count, locale)} ·{' '}
+                        {formatMessage(t("updated {date}"), { date: new Date(s.updated_at).toLocaleString(locale) }, locale)}
                       </p>
                     </div>
                     <span

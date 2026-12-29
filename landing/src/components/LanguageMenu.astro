@@ -1,44 +1,53 @@
 ---
+import { defaultLandingLocale, landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
+
 interface Props {
-  locale: 'en' | 'ru';
+  locale: LandingLocale;
   isHomepage?: boolean;
-  englishPath?: string;
-  russianPath?: string;
+  pagePath?: string;
 }
 
-const { locale, isHomepage = false, englishPath, russianPath } = Astro.props;
-const hasTranslation = isHomepage || Boolean(russianPath);
-const englishHref = englishPath ?? (isHomepage ? '/' : Astro.url.pathname);
-const russianHref = russianPath ?? '/ru';
+const { locale, isHomepage = false, pagePath } = Astro.props;
+const basePath = pagePath ?? (isHomepage ? '/' : undefined);
+const t = landingTranslation(locale);
+const alternatives = supportedLandingLocales.filter(value => value !== defaultLandingLocale);
 ---
 
-<div class="locale-control" data-careersim-language data-keep-location={hasTranslation ? '' : undefined}>
+<div class="locale-control" data-careersim-language data-keep-location={basePath ? '' : undefined}>
   <details>
-    <summary><span aria-hidden="true" class="locale-caret">▶</span>{locale === 'ru' ? 'Язык' : 'Language'}</summary>
+    <summary><span aria-hidden="true" class="locale-caret">▶</span>{t('Language')}</summary>
     <ul>
-      <li><a href={englishHref} lang="en" hreflang="en" aria-current={locale === 'en' ? 'true' : undefined} data-choice="en">English</a></li>
-      <li><a href={russianHref} lang="ru" hreflang="ru" aria-current={locale === 'ru' ? 'true' : undefined} data-choice="ru">{hasTranslation ? 'Русский' : 'Русский · Главная'}</a></li>
+      {supportedLandingLocales.map(value => {
+        const name = landingLocales[value].name;
+        const href = basePath ? landingPath(basePath, value) : value === defaultLandingLocale ? Astro.url.pathname : landingPath('/', value);
+        const label = basePath || value === defaultLandingLocale ? name : landingTranslation(value)('{language} · Home', { language: name });
+        return <li><a href={href} lang={value} hreflang={value} aria-current={locale === value ? 'true' : undefined} data-choice={value}>{label}</a></li>;
+      })}
     </ul>
   </details>
-  {locale === 'en' && hasTranslation && (
-    <aside class="locale-suggestion" data-suggestion hidden lang="ru" aria-label="Выбор языка">
-      <p>Хотите открыть сайт на русском?</p>
-      <div class="locale-actions">
-        <a class="button primary" href={russianHref} hreflang="ru" data-choice="ru">Перейти на русский</a>
-        <button class="button" type="button" data-stay>Остаться на английском</button>
-      </div>
-    </aside>
-  )}
+  {locale === defaultLandingLocale && basePath && alternatives.map(value => {
+    const copy = landingTranslation(value);
+    const values = { language: landingLocales[value].name };
+    return (
+      <aside class="locale-suggestion" data-suggestion={value} hidden lang={value} aria-label={copy('Select a language')}>
+        <p>{copy('Would you like to browse in {language}?', values)}</p>
+        <div class="locale-actions">
+          <a class="button primary" href={landingPath(basePath, value)} hreflang={value} data-choice={value}>{copy('Switch to {language}', values)}</a>
+          <button class="button" type="button" data-stay>{copy('Stay in English')}</button>
+        </div>
+      </aside>
+    );
+  })}
 </div>
 
 <script>
+  import { defaultLandingLocale, isLandingLocale } from '../lib/landing-locales';
+
   const preferenceKey = 'careersim-language';
   const dismissalKey = 'careersim-language-suggestion-dismissed';
   const suggestionSeenKey = 'careersim-language-suggestion-seen';
 
   for (const menu of document.querySelectorAll('[data-careersim-language]')) {
-    const suggestion = menu.querySelector<HTMLElement>('[data-suggestion]');
-    const stay = menu.querySelector<HTMLButtonElement>('[data-stay]');
     const savePreference = (value: string) => {
       try {
         localStorage.setItem(preferenceKey, value);
@@ -47,22 +56,21 @@ const russianHref = russianPath ?? '/ru';
       }
     };
 
+    const browserLocale = navigator.languages
+      .map(language => language.toLowerCase().split('-')[0])
+      .find(isLandingLocale);
+    const suggestion = browserLocale && menu.querySelector<HTMLElement>(`[data-suggestion="${browserLocale}"]`);
     if (suggestion) {
       try {
-        const browserLocale = navigator.languages
-          .map(language => language.toLowerCase().split('-')[0])
-          .find(language => language === 'en' || language === 'ru');
-        if (browserLocale === 'ru' && !localStorage.getItem(preferenceKey)
-          && !localStorage.getItem(dismissalKey) && !localStorage.getItem(suggestionSeenKey)) {
-          localStorage.setItem(suggestionSeenKey, 'ru');
+        if (!localStorage.getItem(preferenceKey) && !localStorage.getItem(dismissalKey) && !localStorage.getItem(suggestionSeenKey)) {
+          localStorage.setItem(suggestionSeenKey, browserLocale);
           suggestion.hidden = false;
         }
       } catch {
         // The footer remains available if no browser preference can be stored.
       }
-
-      stay?.addEventListener('click', () => {
-        savePreference('en');
+      suggestion.querySelector('[data-stay]')?.addEventListener('click', () => {
+        savePreference(defaultLandingLocale);
         suggestion.hidden = true;
       });
 

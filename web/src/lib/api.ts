@@ -1,4 +1,4 @@
-import { localeSearch, type SiteLocale } from './locales';
+import { defaultLocale, localeSearch, type SiteLocale } from './locales';
 import type {
   AnalyticsOverview,
   AuthResponse,
@@ -172,7 +172,7 @@ export const apiClient = {
     locale?: SiteLocale,
   ): Promise<PendingRegistration> {
     const base: Record<string, string> = { email };
-    if (locale === 'ru') base.locale = locale;
+    if (locale && locale !== defaultLocale) base.locale = locale;
     if (password) base.password = password;
     if (altcha) base.altcha = altcha;
     return request<PendingRegistration>('/auth/register', {
@@ -189,7 +189,7 @@ export const apiClient = {
   async resendVerification(email: string, locale?: SiteLocale): Promise<void> {
     await request<{ ok: true }>('/auth/resend-verification', {
       method: 'POST',
-      body: { email, ...(locale === 'ru' && { locale }) },
+      body: { email, ...(locale && locale !== defaultLocale && { locale }) },
     });
   },
 
@@ -216,7 +216,7 @@ export const apiClient = {
   async requestEmailLink(email: string, altcha?: string, locale?: SiteLocale): Promise<void> {
     await request<{ ok: true }>('/auth/login/email-link', {
       method: 'POST',
-      body: { email, ...(altcha && { altcha }), ...(locale === 'ru' && { locale }) },
+      body: { email, ...(altcha && { altcha }), ...(locale && locale !== defaultLocale && { locale }) },
     });
   },
 
@@ -231,7 +231,7 @@ export const apiClient = {
   async forgotPassword(email: string, altcha?: string, locale?: SiteLocale): Promise<void> {
     await request<{ ok: true }>('/auth/forgot-password', {
       method: 'POST',
-      body: { email, ...(altcha && { altcha }), ...(locale === 'ru' && { locale }) },
+      body: { email, ...(altcha && { altcha }), ...(locale && locale !== defaultLocale && { locale }) },
     });
   },
 
@@ -266,7 +266,7 @@ export const apiClient = {
   ): Promise<void> {
     await request<{ ok: true }>('/auth/me/email-change', {
       method: 'POST',
-      body: { newEmail, ...(currentPassword && { currentPassword }), ...(locale === 'ru' && { locale }) },
+      body: { newEmail, ...(currentPassword && { currentPassword }), ...(locale && locale !== defaultLocale && { locale }) },
     });
   },
 

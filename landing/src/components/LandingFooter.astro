@@ -1,17 +1,16 @@
 ---
 import LanguageMenu from './LanguageMenu.astro';
+import { defaultLandingLocale, landingAppLink, landingPath, landingTranslation, type LandingLocale } from '../lib/landing-i18n';
 
 interface Props {
   isHomepage?: boolean;
   isBusiness?: boolean;
-  locale?: 'en' | 'ru';
-  englishPath?: string;
-  russianPath?: string;
+  locale?: LandingLocale;
+  pagePath?: string;
 }
 
-const { isHomepage = false, isBusiness = false, locale = 'en', englishPath, russianPath } = Astro.props;
-const ru = locale === 'ru';
-const t = (en: string, translated: string) => ru ? translated : en;
+const { isHomepage = false, isBusiness = false, locale = defaultLandingLocale, pagePath } = Astro.props;
+const t = landingTranslation(locale);
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
 const githubUrl = import.meta.env.LANDING_GITHUB_URL ?? 'https://github.com/lf1up/careersim';
@@ -21,31 +20,31 @@ const simulationsUrl = import.meta.env.LANDING_SIMULATIONS_URL ?? 'https://caree
 const pricingEnabled = ['true', '1'].includes(import.meta.env.LANDING_PRICING_ENABLED ?? '');
 const blogUrl = import.meta.env.LANDING_BLOG_URL?.trim() || '';
 const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
-const businessPath = ru ? '/ru/business' : '/business';
-const homePath = ru ? '/ru' : '/';
+const businessPath = landingPath('/business', locale);
+const homePath = landingPath('/', locale);
 const homeSectionHref = (section: string) =>
   isHomepage ? `#${section}` : new URL(`${homePath}#${section}`, siteUrl).href;
 
 const footerLinks = {
   product: [
-    { label: t('Simulations', 'Симуляции'), href: ru ? new URL('/ru/simulations', simulationsUrl).href : simulationsUrl },
-    ...(pricingEnabled ? [{ label: t('Pricing', 'Тарифы'), href: new URL(ru ? '/ru/pricing' : '/pricing', appUrl).href }] : []),
-    ...(blogUrl ? [{ label: t('Blog', 'Блог (на английском)'), href: blogUrl }] : []),
-    { label: t('How it works', 'Как это работает'), href: isBusiness ? '#pilot' : homeSectionHref('how-it-works') },
-    { label: t('Personas', 'Собеседники'), href: homeSectionHref('personas') },
-    { label: t('For business', 'Для бизнеса'), href: isHomepage ? businessPath : new URL(businessPath, siteUrl).href },
-    { label: t('FAQ', 'Частые вопросы'), href: isBusiness ? '#faq' : homeSectionHref('faq') },
+    { label: t('Simulations'), href: landingAppLink(simulationsUrl, locale, siteUrl) },
+    ...(pricingEnabled ? [{ label: t('Pricing'), href: new URL(landingPath('/pricing', locale), appUrl).href }] : []),
+    ...(blogUrl ? [{ label: t('Blog'), href: blogUrl }] : []),
+    { label: t('How it works'), href: isBusiness ? '#pilot' : homeSectionHref('how-it-works') },
+    { label: t('Personas'), href: homeSectionHref('personas') },
+    { label: t('For business'), href: isHomepage ? businessPath : new URL(businessPath, siteUrl).href },
+    { label: t('Frequently asked questions'), href: isBusiness ? '#faq' : homeSectionHref('faq') },
   ],
   resources: [
     { label: 'GitHub', href: githubUrl },
     ...(linkedinUrl ? [{ label: 'LinkedIn', href: linkedinUrl }] : []),
-    { label: t('Public roadmap', 'Планы проекта'), href: githubUrl },
-    { label: t('Contact', 'Контакты'), href: new URL(ru ? '/ru/contact' : '/contact', appUrl).href },
+    { label: t('Public roadmap'), href: githubUrl },
+    { label: t('Contact'), href: new URL(landingPath('/contact', locale), appUrl).href },
   ],
   legal: [
-    { label: t('Privacy', 'Конфиденциальность'), href: t('/privacy', '/ru/privacy') },
-    { label: t('Terms', 'Условия'), href: t('/terms', '/ru/terms') },
-    { label: t('Security', 'Безопасность'), href: t('/security', '/ru/security') },
+    { label: t('Privacy'), href: landingPath('/privacy', locale) },
+    { label: t('Terms'), href: landingPath('/terms', locale) },
+    { label: t('Security'), href: landingPath('/security', locale) },
   ],
 };
 
@@ -55,23 +54,23 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
 
 <footer class="site-footer">
   <div class="footer-brand">
-    <a class="footer-wordmark" href={ru ? new URL('/ru', siteUrl).href : siteUrl} aria-label={t(`${siteName} home`, `${siteName}, главная`)}>{siteName}</a>
-    <p class="footer-blurb">{t('Practice interviews, negotiations and difficult conversations with AI.', 'Тренируйте собеседования, переговоры и сложные разговоры с ИИ.')}</p>
+    <a class="footer-wordmark" href={new URL(homePath, siteUrl).href} aria-label={t('{site} home', { site: siteName })}>{siteName}</a>
+    <p class="footer-blurb">{t('Practice interviews, negotiations and difficult conversations with AI.')}</p>
     <div class="footer-socials">
-      <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={t(`View ${siteName} on GitHub`, `${siteName} на GitHub`)}>
+      <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={t('View {site} on GitHub', { site: siteName })}>
         <Fragment set:html={githubIcon} />
       </a>
       {linkedinUrl ? (
-        <a class="icon-button" href={linkedinUrl} target="_blank" rel="noreferrer" aria-label={t(`View ${siteName} on LinkedIn`, `${siteName} на LinkedIn`)}>
+        <a class="icon-button" href={linkedinUrl} target="_blank" rel="noreferrer" aria-label={t('View {site} on LinkedIn', { site: siteName })}>
           <Fragment set:html={linkedinIcon} />
         </a>
       ) : null}
     </div>
-    <LanguageMenu {locale} {isHomepage} {englishPath} {russianPath} />
+    <LanguageMenu {locale} {isHomepage} {pagePath} />
   </div>
 
   <div class="footer-col">
-    <h4>{t('Product', 'Продукт')}</h4>
+    <h4>{t('Product')}</h4>
     <ul>
       {footerLinks.product.map((link) => (
         <li><a href={link.href}>{link.label}</a></li>
@@ -79,7 +78,7 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
     </ul>
   </div>
   <div class="footer-col">
-    <h4>{t('Resources', 'Ресурсы')}</h4>
+    <h4>{t('Resources')}</h4>
     <ul>
       {footerLinks.resources.map((link) => (
         <li><a href={link.href}>{link.label}</a></li>
@@ -87,7 +86,7 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
     </ul>
   </div>
   <div class="footer-col">
-    <h4>{t('Legal', 'Документы')}</h4>
+    <h4>{t('Legal')}</h4>
     <ul>
       {footerLinks.legal.map((link) => (
         <li><a href={link.href}>{link.label}</a></li>
@@ -97,6 +96,6 @@ const linkedinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4
 </footer>
 
 <div class="footer-bottom">
-  <span>© {new Date().getFullYear()} {siteName} · {t('All rights reserved', 'Все права защищены')}</span>
-  <span>{t('Built with care', 'Обратная связь')} · <a href={`mailto:${contactEmail}`}>{contactEmail}</a></span>
+  <span>© {new Date().getFullYear()} {siteName} · {t('All rights reserved')}</span>
+  <span>{t('Built with care')} · <a href={`mailto:${contactEmail}`}>{contactEmail}</a></span>
 </div>

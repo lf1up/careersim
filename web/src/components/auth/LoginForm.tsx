@@ -150,7 +150,7 @@ export const LoginForm: React.FC = () => {
                 </span>
               </span>
             }
-            submitLabel="Confirm and sign in"
+            submitLabel={t("Confirm and sign in")}
           />
         </div>
       </div>
@@ -186,7 +186,7 @@ export const LoginForm: React.FC = () => {
                 href={registerHref}
                 className="underline text-primary-600 dark:text-primary-400"
               >
-                create an account
+                {t("create an account")}
               </Link>
             </span>
           }
@@ -241,7 +241,7 @@ export const LoginForm: React.FC = () => {
 
           <div className="flex items-center gap-3 my-5 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
             <span className="flex-1 border-t-2 border-black/10 dark:border-retro-ink-dark/20" />
-            <span>or</span>
+            <span>{t("or")}</span>
             <span className="flex-1 border-t-2 border-black/10 dark:border-retro-ink-dark/20" />
           </div>
 

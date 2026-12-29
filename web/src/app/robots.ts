@@ -4,6 +4,7 @@ import { pluginRobotsDisallow } from '@/extensions';
 import { isBlogEnabled } from '@/lib/blog';
 import { isPricingEnabled } from '@/lib/pricing';
 import { PRIVATE_CRAWL_PATHS, publicCrawlPages } from '@/lib/crawl-pages';
+import { defaultLocale, prefixLocale, siteLocales } from '@/lib/locales';
 import { SITE_URL } from '@/lib/seo';
 
 export const revalidate = 300;
@@ -26,7 +27,7 @@ export default function robots(): MetadataRoute.Robots {
         allow,
         disallow: [...new Set([
           ...restricted,
-          ...restricted.map(path => '/ru' + path),
+          ...siteLocales.filter(locale => locale !== defaultLocale).flatMap(locale => restricted.map(path => prefixLocale(path, locale))),
         ])],
       },
     ],

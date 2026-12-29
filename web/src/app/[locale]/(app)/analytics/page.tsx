@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 
 import { simulationLabel } from '@/extensions';
 import { apiClient } from '@/lib/api';
+import { formatMessage, type SiteLocale } from '@/lib/locales';
 import type { AnalyticsOverview, Simulation } from '@/lib/types';
 import { indexSimulations } from '@/lib/simulation-meta';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -19,30 +20,29 @@ import { Button } from '@/components/ui/Button';
 import { ValueText } from '@/components/ui/ValueText';
 import { SkillGauge, scoreBand, skillLabel } from '@/components/analytics/SkillGauge';
 
-function formatPracticeTime(totalSeconds: number): string {
-  if (totalSeconds < 60) return `${totalSeconds}s`;
+function formatPracticeTime(totalSeconds: number, locale: SiteLocale, t: (message: string) => string): string {
+  if (totalSeconds < 60) return formatMessage(t("{count}s"), { count: totalSeconds }, locale);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.round((totalSeconds % 3600) / 60);
-  if (hours === 0) return `${minutes}m`;
-  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  if (hours === 0) return formatMessage(t("{count}m"), { count: minutes }, locale);
+  return minutes > 0
+    ? formatMessage(t("{hours}h {minutes}m"), { hours, minutes }, locale)
+    : formatMessage(t("{count}h"), { count: hours }, locale);
 }
 
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString();
-  } catch {
-    return iso;
-  }
-}
-
-function StatCard({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+function StatCard({ label, value, hint, kind }: {
+  label: string;
+  value: string | number;
+  hint?: string;
+  kind?: React.ComponentProps<typeof ValueText>['kind'];
+}) {
   return (
     <RetroCard>
       <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400 uppercase tracking-wider2">
         {label}
       </p>
       <p className="text-3xl mt-2">
-        <ValueText value={value} />
+        <ValueText value={value} kind={kind} />
       </p>
       {hint && (
         <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400 mt-1">
@@ -59,6 +59,7 @@ function ScoreTrendStrip({ overview, simulationBySlug }: {
   simulationBySlug: Record<string, Simulation>;
 }) {
   const t = useTranslate();
+  const locale = useLocale();
   const trend = overview.reports.trend;
   if (trend.length < 2) return null;
   return (
@@ -74,10 +75,10 @@ function ScoreTrendStrip({ overview, simulationBySlug }: {
               key={point.session_id}
               href={`/sessions/${point.session_id}/report`}
               className="group flex-1 flex flex-col items-center justify-end h-full min-w-0"
-              title={`${simulationLabel(point.simulation_slug, { catalogTitle: simulationBySlug[point.simulation_slug]?.title, title: point.simulation_title })} · ${formatDate(point.created_at)} · ${point.overall_score}/100`}
+              title={`${simulationLabel(point.simulation_slug, { catalogTitle: simulationBySlug[point.simulation_slug]?.title, title: point.simulation_title })} · ${new Date(point.created_at).toLocaleDateString(locale)} · ${point.overall_score.toLocaleString(locale)}/100`}
             >
               <span className="text-[10px] font-monoRetro text-secondary-600 dark:text-secondary-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                {point.overall_score}
+                {point.overall_score.toLocaleString(locale)}
               </span>
               <span
                 className={clsx(
@@ -156,6 +157,7 @@ export default function AnalyticsPage() {
   const { totals, goals, reports } = overview;
   const hasSessions = totals.sessions > 0;
   const unanalyzed = reports.total_sessions - reports.analyzed_sessions;
+  const simulationsTried = totals.simulations_tried;
 
   return (
     <div className="space-y-6 pb-3 sm:pb-4 retro-fade-in">
@@ -183,7 +185,7 @@ export default function AnalyticsPage() {
             >
               {t("Start your first simulation")}
             </Link>{' '}
-            and come back here.
+            {t("and come back here.")}
           </p>
         </RetroCard>
       ) : (
@@ -192,30 +194,40 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard
               label={t("Sessions")}
-              value={totals.sessions}
-              hint={`${totals.simulations_tried} simulation${totals.simulations_tried === 1 ? '' : 's'} tried`}
+              value={totals.sessions.toLocaleString(locale)}
+              hint={formatMessage(
+                t(simulationsTried === 1 ? "{count} simulation tried" : "{count} simulations tried"),
+                { count: simulationsTried },
+                locale,
+              )}
             />
             <StatCard
               label={t("Completion rate")}
               value={
                 goals.completion_rate !== null
-                  ? `${Math.round(goals.completion_rate * 100)}%`
+                  ? goals.completion_rate.toLocaleString(locale, { style: 'percent' })
                   : '—'
               }
-              hint={`${goals.completed_sessions} of ${goals.completable_sessions} sessions completed`}
+              hint={formatMessage(t("{completed} of {total} sessions completed"), {
+                completed: goals.completed_sessions,
+                total: goals.completable_sessions,
+              }, locale)}
             />
             <StatCard
               label={t("Goals achieved")}
-              value={`${goals.achieved}/${goals.total}`}
-              hint="required goals, all sessions"
+              value={`${goals.achieved.toLocaleString(locale)}/${goals.total.toLocaleString(locale)}`}
+              hint={t("required goals, all sessions")}
             />
             <StatCard
               label={t("Practice time")}
-              value={formatPracticeTime(totals.practice_seconds)}
+              value={formatPracticeTime(totals.practice_seconds, locale, t)}
+              kind="time"
               hint={
                 totals.voice_seconds > 0
-                  ? `incl. ${formatPracticeTime(totals.voice_seconds)} on voice calls`
-                  : `${totals.user_messages} messages sent`
+                  ? formatMessage(t("incl. {time} on voice calls"), {
+                      time: formatPracticeTime(totals.voice_seconds, locale, t),
+                    }, locale)
+                  : formatMessage(t("{count} messages sent"), { count: totals.user_messages }, locale)
               }
             />
           </div>
@@ -225,28 +237,30 @@ export default function AnalyticsPage() {
             title={t("Skills")}
             right={
               <span className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                {reports.analyzed_sessions} of {reports.total_sessions} sessions
-                analyzed
+                {formatMessage(t("{analyzed} of {total} sessions analyzed"), {
+                  analyzed: reports.analyzed_sessions,
+                  total: reports.total_sessions,
+                }, locale)}
               </span>
             }
           >
             {reports.analyzed_sessions === 0 ? (
               <p className="text-sm text-secondary-600 dark:text-secondary-400">
-                No session reports yet. Open a report from any{' '}
+                {t("No session reports yet. Open a report from any")}{' '}
                 <Link
                   href="/sessions"
                   className="underline text-primary-600 dark:text-primary-400"
                 >
-                  session
-                </Link>{' '}
-                to unlock skill scores, tone analysis, and trends here.
+                  {t("session")}
+                </Link>
+                {t(" to unlock skill scores, tone analysis, and trends here.")}
               </p>
             ) : (
               <div className="space-y-5">
                 {reports.average_overall !== null && (
                   <div className="flex items-center gap-3">
                     <span className="text-4xl font-retro tracking-wider2 text-retro-ink dark:text-retro-ink-dark">
-                      {reports.average_overall}
+                      {reports.average_overall.toLocaleString(locale)}
                     </span>
                     <span className="text-xs font-monoRetro uppercase tracking-wider2 text-secondary-600 dark:text-secondary-400">
                       {t("Average overall score")}
@@ -259,21 +273,27 @@ export default function AnalyticsPage() {
                       key={skill.key}
                       label={t(skillLabel(skill.key))}
                       score={skill.average}
-                      rationale={`Across ${skill.count} analyzed session${skill.count === 1 ? '' : 's'}`}
+                      rationale={formatMessage(
+                        t(skill.count === 1 ? "Across {count} analyzed session" : "Across {count} analyzed sessions"),
+                        { count: skill.count },
+                        locale,
+                      )}
                     />
                   ))}
                 </div>
                 {unanalyzed > 0 && (
                   <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                    {unanalyzed} session{unanalyzed === 1 ? '' : 's'} without a
-                    report yet — open them from{' '}
+                    {formatMessage(t(unanalyzed === 1
+                      ? "{count} session without a report yet — open it from"
+                      : "{count} sessions without a report yet — open them from"),
+                    { count: unanalyzed }, locale)}{' '}
                     <Link
                       href="/sessions"
                       className="underline text-primary-600 dark:text-primary-400"
                     >
-                      your sessions
-                    </Link>{' '}
-                    to include them.
+                      {t("your sessions")}
+                    </Link>
+                    {t(" to include them.")}
                   </p>
                 )}
               </div>
@@ -297,7 +317,7 @@ export default function AnalyticsPage() {
                       <li key={tone.tone} className="flex items-center justify-between gap-2">
                         <RetroBadge color="purple">{tone.tone}</RetroBadge>
                         <span className="text-sm font-monoRetro text-secondary-600 dark:text-secondary-400">
-                          ×{tone.count}
+                          ×{tone.count.toLocaleString(locale)}
                         </span>
                       </li>
                     ))}
@@ -323,7 +343,7 @@ export default function AnalyticsPage() {
                           {item.text}
                           {item.count > 1 && (
                             <span className="ml-1 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                              ×{item.count}
+                              ×{item.count.toLocaleString(locale)}
                             </span>
                           )}
                         </span>
@@ -351,7 +371,7 @@ export default function AnalyticsPage() {
                           {item.text}
                           {item.count > 1 && (
                             <span className="ml-1 text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                              ×{item.count}
+                              ×{item.count.toLocaleString(locale)}
                             </span>
                           )}
                         </span>
@@ -371,7 +391,7 @@ export default function AnalyticsPage() {
               columns={[
                 {
                   key: 'simulation_slug',
-                  header: 'Simulation',
+                  header: t("Simulation"),
                   render: (row) => (
                     <span className="font-semibold">
                       {simulationLabel(row.simulation_slug, {
@@ -383,15 +403,15 @@ export default function AnalyticsPage() {
                 },
                 {
                   key: 'sessions',
-                  header: 'Attempts',
-                  render: (row) => <ValueText value={row.sessions} />,
+                  header: t("Attempts"),
+                  render: (row) => <ValueText value={row.sessions.toLocaleString(locale)} />,
                 },
                 {
                   key: 'completed_sessions',
-                  header: 'Completed',
+                  header: t("Completed"),
                   render: (row) =>
                     row.completed_sessions > 0 ? (
-                      <RetroBadge color="green">{row.completed_sessions}</RetroBadge>
+                      <RetroBadge color="green">{row.completed_sessions.toLocaleString(locale)}</RetroBadge>
                     ) : (
                       <span className="text-secondary-600 dark:text-secondary-400">
                         —
@@ -400,18 +420,18 @@ export default function AnalyticsPage() {
                 },
                 {
                   key: 'best_goals_achieved',
-                  header: 'Best goals',
+                  header: t("Best goals"),
                   render: (row) => (
                     <span className="font-monoRetro">
                       {row.goals_required > 0
-                        ? `${row.best_goals_achieved}/${row.goals_required}`
+                        ? `${row.best_goals_achieved.toLocaleString(locale)}/${row.goals_required.toLocaleString(locale)}`
                         : '—'}
                     </span>
                   ),
                 },
                 {
                   key: 'best_overall_score',
-                  header: 'Best score',
+                  header: t("Best score"),
                   render: (row) =>
                     row.best_overall_score !== null ? (
                       <span
@@ -420,7 +440,7 @@ export default function AnalyticsPage() {
                           scoreBand(row.best_overall_score).chip,
                         )}
                       >
-                        {row.best_overall_score}
+                        {row.best_overall_score.toLocaleString(locale)}
                       </span>
                     ) : (
                       <span className="text-secondary-600 dark:text-secondary-400">
@@ -430,10 +450,10 @@ export default function AnalyticsPage() {
                 },
                 {
                   key: 'last_played_at',
-                  header: 'Last played',
+                  header: t("Last played"),
                   render: (row) => (
                     <span className="font-monoRetro text-sm">
-                      {formatDate(row.last_played_at)}
+                      {new Date(row.last_played_at).toLocaleDateString(locale)}
                     </span>
                   ),
                 },

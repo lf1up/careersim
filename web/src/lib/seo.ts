@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { localizedPath, type SiteLocale } from './locales';
+import { defaultLocale, localeSettings, localizedPath, siteLocales, type SiteLocale } from './locales';
 
 export const SITE_NAME =
   process.env.NEXT_PUBLIC_SITE_NAME?.trim() || 'careersim.local';
@@ -21,6 +21,13 @@ export function absoluteUrl(path = '/'): string {
   return `${SITE_URL}${normalizedPath}`;
 }
 
+export function languageAlternates(path: string): Record<string, string> {
+  return {
+    ...Object.fromEntries(siteLocales.map(locale => [locale, absoluteUrl(localizedPath(path, locale))])),
+    'x-default': absoluteUrl(path),
+  };
+}
+
 export function metadataFor({
   title,
   description = SITE_DESCRIPTION,
@@ -29,7 +36,7 @@ export function metadataFor({
   robots,
   keywords,
   type = 'website',
-  locale = 'en',
+  locale = defaultLocale,
   languages = false,
   publishedTime,
   modifiedTime,
@@ -70,18 +77,14 @@ export function metadataFor({
     keywords,
     alternates: {
       canonical: url,
-      ...(languages && { languages: {
-        en: absoluteUrl(path),
-        ru: absoluteUrl(localizedPath(path, 'ru')),
-        'x-default': absoluteUrl(path),
-      } }),
+      ...(languages && { languages: languageAlternates(path) }),
     },
     openGraph: {
       title,
       description,
       url,
       siteName: SITE_NAME,
-      locale: locale === 'ru' ? 'ru_RU' : 'en_US',
+      locale: localeSettings[locale].openGraph,
       type,
       ...(type === 'article'
         ? {

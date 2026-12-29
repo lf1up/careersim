@@ -118,12 +118,12 @@ const selectorScript = [...homepage.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/scri
 assert.ok(selectorScript, 'The built homepage must include the language suggestion script.');
 
 function visit(languages, saved = new Map()) {
-  const suggestion = { hidden: true };
+  const suggestion = { hidden: true, querySelector: () => stay };
   const handlers = {};
   const link = { dataset: { choice: 'ru' }, addEventListener: (_, handler) => { handlers.switch = handler; } };
   const stay = { addEventListener: (_, handler) => { handlers.stay = handler; } };
   const menu = {
-    querySelector: selector => selector === '[data-suggestion]' ? suggestion : stay,
+    querySelector: selector => selector === '[data-suggestion="ru"]' ? suggestion : null,
     querySelectorAll: () => [link],
     hasAttribute: name => name === 'data-keep-location',
   };

@@ -1,7 +1,7 @@
 ---
 import Analytics from '@vercel/analytics/astro';
 import { landingAnalyticsProps } from '../lib/analytics';
-import { landingAppLink, landingPath, landingTranslation, type LandingLocale } from '../lib/landing-i18n';
+import { landingAppLink, landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
 import LandingHeader from './LandingHeader.astro';
 import Icon from './Icon.astro';
 import LandingFooter from './LandingFooter.astro';
@@ -20,7 +20,7 @@ const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
 const appUrl = landingAppLink(import.meta.env.LANDING_APP_URL ?? 'https://careersim.local/register', locale, siteUrl);
 const creatorUrl = landingAppLink(new URL('/create', appUrl).href, locale, siteUrl);
-const pageUrl = locale === 'ru' ? new URL('/ru', siteUrl).href : siteUrl;
+const pageUrl = new URL(landingPath('/', locale), siteUrl).href;
 const examples = getExamples(locale);
 const personas = getPersonas(locale);
 const creatorEnabled = ['true', '1'].includes(import.meta.env.LANDING_CREATOR_ENABLED ?? '');
@@ -108,15 +108,16 @@ const jsonLd = {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={pageDescription} />
     <link rel="canonical" href={pageUrl} />
-    <link rel="alternate" hreflang="en" href={new URL('/', siteUrl).href} />
-    <link rel="alternate" hreflang="ru" href={new URL('/ru', siteUrl).href} />
+    {supportedLandingLocales.map(value => (
+      <link rel="alternate" hreflang={value} href={new URL(landingPath('/', value), siteUrl).href} />
+    ))}
     <link rel="alternate" hreflang="x-default" href={new URL('/', siteUrl).href} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={pageUrl} />
     <meta property="og:site_name" content={siteName} />
-    <meta property="og:locale" content={locale === 'ru' ? 'ru_RU' : 'en_US'} />
+    <meta property="og:locale" content={landingLocales[locale].openGraph} />
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />

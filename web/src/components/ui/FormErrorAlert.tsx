@@ -1,8 +1,12 @@
+'use client';
+
 import React from 'react';
 
 import { QuotaNotice, isQuotaError } from '@/components/billing/QuotaNotice';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import { RetroAlert } from './RetroBadge';
-import { ApiError, isRateLimitError, rateLimitRetryAfterSeconds } from '@/lib/api';
+import { isRateLimitError, rateLimitRetryAfterSeconds } from '@/lib/api';
+import { defaultLocale, type SiteLocale } from '@/lib/locales';
 
 export interface FormErrorAlertProps {
   /**
@@ -48,24 +52,24 @@ export const FormErrorAlert: React.FC<FormErrorAlertProps> = ({
   rateLimitMessage,
   className,
 }) => {
+  const t = useTranslate();
+  const locale = useLocale();
   if (error == null) return null;
   if (isQuotaError(error)) return <QuotaNotice error={error} />;
 
   if (isRateLimitError(error)) {
     const seconds = rateLimitRetryAfterSeconds(error);
     const waitHint = seconds
-      ? formatRetryWindow(seconds)
-      : 'in a little while';
+      ? formatRetryWindow(seconds, locale)
+      : t("in a little while");
     const body = rateLimitMessage ? (
       rateLimitMessage(waitHint)
     ) : (
-      <>
-        You&apos;re hitting our rate limit — slow down and try again {waitHint}.
-        This protects accounts from brute-force attempts.
-      </>
+      t("You're hitting our rate limit — slow down and try again {wait}.")
+        .replace('{wait}', waitHint) + ' ' + t("This protects accounts from brute-force attempts.")
     );
     return (
-      <RetroAlert tone="warning" title={rateLimitTitle} className={className}>
+      <RetroAlert tone="warning" title={t(rateLimitTitle)} className={className}>
         {body}
       </RetroAlert>
     );
@@ -79,14 +83,9 @@ export const FormErrorAlert: React.FC<FormErrorAlertProps> = ({
       : typeof error === 'string'
         ? error
         : fallbackTitle;
-  const title =
-    error instanceof ApiError && error.code && error.code !== 'RATE_LIMITED'
-      ? fallbackTitle
-      : fallbackTitle;
-
   return (
-    <RetroAlert tone="error" title={title} className={className}>
-      {message}
+    <RetroAlert tone="error" title={t(fallbackTitle)} className={className}>
+      {t(message)}
     </RetroAlert>
   );
 };
@@ -97,7 +96,14 @@ export const FormErrorAlert: React.FC<FormErrorAlertProps> = ({
  * is already approximate (bucket TTL), and a "5 hours 59 minutes"
  * message reads worse than a rounded "about 6 hours".
  */
-function formatRetryWindow(seconds: number): string {
+function formatRetryWindow(seconds: number, locale: SiteLocale): string {
+  if (locale !== defaultLocale) {
+    const retryWindow = new Intl.RelativeTimeFormat(locale);
+    if (seconds < 60) return retryWindow.format(seconds, 'second');
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return retryWindow.format(minutes, 'minute');
+    return retryWindow.format(Math.round(minutes / 60), 'hour');
+  }
   if (seconds < 60) return `in about ${seconds}s`;
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) {

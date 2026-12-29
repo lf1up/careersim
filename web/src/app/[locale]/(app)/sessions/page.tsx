@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 
 import { simulationHref, simulationLabel } from '@/extensions';
 import { apiClient } from '@/lib/api';
+import { formatMessage, goalCountLabel, messageCountLabel } from '@/lib/locales';
 import type { SessionSummary, Simulation } from '@/lib/types';
 import {
   difficultyColor,
@@ -20,14 +21,6 @@ import { RetroCard } from '@/components/ui/RetroCard';
 import { RetroBadge } from '@/components/ui/RetroBadge';
 import { Button } from '@/components/ui/Button';
 import { GoalProgressSummary } from '@/components/chat/GoalProgressTracker';
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
-}
 
 export default function SessionsPage() {
   const t = useTranslate();
@@ -106,7 +99,7 @@ export default function SessionsPage() {
             <Link href="/simulations" className="underline text-primary-600 dark:text-primary-400">
               {t("Browse simulations")}
             </Link>{' '}
-            to start one.
+            {t("to start one.")}
           </p>
         </RetroCard>
       ) : (
@@ -152,15 +145,15 @@ export default function SessionsPage() {
                           </RetroBadge>
                           {typeof sim.goal_count === 'number' && sim.goal_count > 0 && (
                             <RetroBadge color="purple">
-                              {sim.goal_count} goal
-                              {sim.goal_count === 1 ? '' : 's'}
+                              {goalCountLabel(sim.goal_count, locale)}
                             </RetroBadge>
                           )}
                         </div>
                       )}
                       <p className="text-xs font-monoRetro text-secondary-600 dark:text-secondary-400">
-                        {s.message_count} messages · created {formatDate(s.created_at)} · updated{' '}
-                        {formatDate(s.updated_at)}
+                        {messageCountLabel(s.message_count, locale)} ·{' '}
+                        {formatMessage(t("created {date}"), { date: new Date(s.created_at).toLocaleString(locale) }, locale)} ·{' '}
+                        {formatMessage(t("updated {date}"), { date: new Date(s.updated_at).toLocaleString(locale) }, locale)}
                       </p>
                     </div>
                     <div className="flex w-full flex-wrap items-end justify-between gap-4 border-t-2 border-black/10 pt-3 dark:border-retro-ink-dark/20 sm:w-auto sm:shrink-0 sm:items-center sm:justify-end sm:border-t-0 sm:pt-0">

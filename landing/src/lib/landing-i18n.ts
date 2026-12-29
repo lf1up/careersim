@@ -1,19 +1,16 @@
 import { russianCopy } from './landing-ru';
+import type { LandingLocale } from './landing-locales';
 
-export type LandingLocale = 'en' | 'ru';
+export * from './landing-locales';
+
+const catalogs: Partial<Record<LandingLocale, Readonly<Record<string, string>>>> = {
+  ru: russianCopy,
+};
 
 export function landingTranslation(locale: LandingLocale) {
-  return (english: keyof typeof russianCopy) => locale === 'ru' ? russianCopy[english] : english;
-}
-
-export function landingPath(path: string, locale: LandingLocale) {
-  if (locale === 'en') return path;
-  return path === '/' ? '/ru' : `/ru${path}`;
-}
-
-export function landingAppLink(value: string, locale: LandingLocale, siteUrl: string) {
-  if (locale === 'en') return value;
-  const url = new URL(value, siteUrl);
-  if (!/^\/ru(?:\/|$)/.test(url.pathname)) url.pathname = landingPath(url.pathname, locale);
-  return url.href;
+  const catalog = catalogs[locale];
+  return (message: string, values?: Record<string, string>) => {
+    const translation = catalog && Object.hasOwn(catalog, message) ? catalog[message] : message;
+    return values ? translation.replace(/\{(\w+)\}/g, (token, key: string) => Object.hasOwn(values, key) ? values[key] : token) : translation;
+  };
 }

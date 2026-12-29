@@ -6,7 +6,7 @@ import Link from '@/components/layout/LocalizedLink';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { simulationCreateAction, simulationHref } from '@/extensions';
-import { goalCountLabel } from '@/lib/locales';
+import { formatMessage, goalCountLabel } from '@/lib/locales';
 import type { Simulation } from '@/lib/types';
 import { difficultyColor, difficultyLabel } from '@/lib/simulation-meta';
 import { RetroCard } from '@/components/ui/RetroCard';
@@ -72,10 +72,10 @@ export function SimulationsClient({
               href={createAction.href}
               className="retro-btn-base inline-flex shrink-0 items-center gap-2 px-4 py-2 text-sm font-semibold bg-white dark:bg-retro-surface-dark text-retro-ink dark:text-retro-ink-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-retro-ink-dark focus-visible:ring-offset-2"
             >
-              {createAction.label}{' '}
+              {t(createAction.label)}{' '}
               {createAction.badge && (
                 <RetroBadge color="yellow" className="px-1.5 py-0 text-[10px] leading-4 shadow-none">
-                  {createAction.badge}
+                  {t(createAction.badge)}
                 </RetroBadge>
               )}
             </Link>
@@ -88,7 +88,7 @@ export function SimulationsClient({
           <p className="text-sm text-secondary-600 dark:text-secondary-400">
             {initialSimulations.length === 0
               ? t("No simulations available yet. Check back soon.")
-              : locale === 'ru' ? `По запросу «${query}» ничего не найдено.` : `No simulations match "${query}".`}
+              : formatMessage(t('No simulations match "{query}".'), { query }, locale)}
           </p>
         </RetroCard>
       ) : (
@@ -120,7 +120,7 @@ export function SimulationsClient({
                     </RetroBadge>
                     {typeof sim.estimated_duration_minutes === 'number' && (
                       <RetroBadge color="default">
-                        ~{sim.estimated_duration_minutes} {locale === 'ru' ? 'мин' : 'min'}
+                        ~{sim.estimated_duration_minutes} {t('min')}
                       </RetroBadge>
                     )}
                     {typeof sim.goal_count === 'number' && sim.goal_count > 0 && (

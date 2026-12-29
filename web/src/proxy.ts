@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { localizedPath, unlocalizedPath } from '@/lib/locales';
+import { defaultLocale, localizedPath, pathLocale, unlocalizedPath } from '@/lib/locales';
 
 import {
   buildLandingOriginUrl,
@@ -16,22 +16,17 @@ export async function proxy(request: NextRequest) {
     if (pathname === '/favicon.svg' || pathname.startsWith('/_astro/') || pathname.startsWith('/avatars/')) {
       return NextResponse.next();
     }
-    if (pathname === '/ru' || pathname.startsWith('/ru/')) {
+    const locale = pathLocale(pathname);
+    const url = request.nextUrl.clone();
+    if (locale) {
       const path = unlocalizedPath(pathname);
-      if (localizedPath(path, 'ru') === path) {
-        const url = request.nextUrl.clone();
+      if (locale === defaultLocale || localizedPath(path, locale) === path) {
         url.pathname = path;
         return NextResponse.redirect(url, 308);
       }
       return NextResponse.next();
     }
-
-    const url = request.nextUrl.clone();
-    if (pathname === '/en' || pathname.startsWith('/en/')) {
-      url.pathname = unlocalizedPath(pathname);
-      return NextResponse.redirect(url, 308);
-    }
-    url.pathname = pathname === '/' ? '/en' : '/en' + pathname;
+    url.pathname = pathname === '/' ? `/${defaultLocale}` : `/${defaultLocale}${pathname}`;
     return NextResponse.rewrite(url);
   }
 

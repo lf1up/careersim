@@ -1,7 +1,7 @@
 ---
 import Analytics from '@vercel/analytics/astro';
 import { landingAnalyticsProps } from '../lib/analytics';
-import { landingPath, landingTranslation, type LandingLocale } from '../lib/landing-i18n';
+import { landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
 import Demo from './Demo.astro';
 import Icon from './Icon.astro';
 import MenuBehavior from './MenuBehavior.astro';
@@ -20,9 +20,8 @@ const t = landingTranslation(locale);
 
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
-const englishPath = '/business';
-const russianPath = '/ru/business';
-const pageUrl = new URL(landingPath(englishPath, locale), siteUrl).href;
+const pagePath = '/business';
+const pageUrl = new URL(landingPath(pagePath, locale), siteUrl).href;
 const { sessions, pilot, questions } = getBusinessData(locale);
 const pageTitle = `${siteName} ${t('for Business | AI role-play for sales and support teams')}`;
 const pageDescription =
@@ -69,14 +68,15 @@ const benefits = [
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
     <link rel="canonical" href={pageUrl} />
-    <link rel="alternate" hreflang="en" href={new URL('/business', siteUrl).href} />
-    <link rel="alternate" hreflang="ru" href={new URL('/ru/business', siteUrl).href} />
+    {supportedLandingLocales.map(value => (
+      <link rel="alternate" hreflang={value} href={new URL(landingPath(pagePath, value), siteUrl).href} />
+    ))}
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={pageUrl} />
     <meta property="og:site_name" content={siteName} />
-    <meta property="og:locale" content={locale === 'ru' ? 'ru_RU' : 'en_US'} />
+    <meta property="og:locale" content={landingLocales[locale].openGraph} />
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
@@ -186,7 +186,7 @@ const benefits = [
       </section>
       <PilotForm {locale} />
     </main>
-    <div class="bottom"><div class="wrap"><LandingFooter {locale} {englishPath} {russianPath} isBusiness /></div></div>
+    <div class="bottom"><div class="wrap"><LandingFooter {locale} {pagePath} isBusiness /></div></div>
     <MenuBehavior/>
     <script>
       const links = document.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]');

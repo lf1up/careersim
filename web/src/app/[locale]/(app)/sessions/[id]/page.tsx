@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslate } from '@/contexts/LocaleContext';
+import { formatMessage, localeSettings, messageCountLabel, siteLocale } from '@/lib/locales';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from '@/components/layout/LocalizedLink';
 import { useParams } from 'next/navigation';
@@ -90,7 +91,7 @@ function goalTitle(
   goalNumber: number,
   progress: GoalProgress[],
   goals: SimulationGoal[] | undefined,
-): string {
+): string | undefined {
   const catalogueGoal = goals?.find((goal) => goal.goal_number === goalNumber);
   if (catalogueGoal?.title) return catalogueGoal.title;
 
@@ -99,7 +100,6 @@ function goalTitle(
     return progressGoal.title;
   }
 
-  return `Goal ${goalNumber}`;
 }
 
 function goalStatusRank(status: GoalStatus): number {
@@ -209,7 +209,7 @@ export default function SessionDetailPage() {
   const [startingCall, setStartingCall] = useState(false);
   const isGroup = (session?.participants?.length ?? 0) > 1;
   const castName = isGroup ? session?.participants?.map((p) => p.name).join(" & ") : simulation?.persona_name;
-  const voiceAvailable = isVoiceEnabledClientSide() && session !== null && !isGroup && session.practice_locale !== 'ru';
+  const voiceAvailable = isVoiceEnabledClientSide() && session !== null && !isGroup && localeSettings[siteLocale(session.practice_locale)].voice;
 
   const abortRef = useRef<AbortController | null>(null);
   // Synchronous mirror of `pendingHumans` — `handleSend` needs the current
@@ -247,10 +247,11 @@ export default function SessionDetailPage() {
           nextSession.goal_progress,
           goals,
         )) {
+          const title = change.title ?? `${t("Goal")} ${change.goalNumber.toLocaleString(locale)}`;
           if (change.nextStatus === 'achieved') {
-            toast.success(`Goal achieved: ${change.title}`);
+            toast.success(formatMessage(t("Goal achieved: {title}"), { title }, locale));
           } else {
-            toast(`Goal in progress: ${change.title}`, { icon: '●' });
+            toast(formatMessage(t("Goal in progress: {title}"), { title }, locale), { icon: '●' });
           }
         }
 
@@ -271,7 +272,7 @@ export default function SessionDetailPage() {
       sessionRef.current = nextSession;
       setSession(nextSession);
     },
-    [],
+    [locale, t],
   );
 
   useEffect(() => {
@@ -314,9 +315,9 @@ export default function SessionDetailPage() {
 
   useEffect(() => {
     document.title = simulation?.title
-      ? `${simulation.title} Session | ${SITE_NAME}`
-      : `Session | ${SITE_NAME}`;
-  }, [simulation?.title]);
+      ? `${formatMessage(t("{title} Session"), { title: simulation.title }, locale)} | ${SITE_NAME}`
+      : `${t("Session")} | ${SITE_NAME}`;
+  }, [locale, simulation?.title, t]);
 
   useEffect(() => {
     simulationGoalsRef.current = simulation?.conversation_goals;
@@ -778,7 +779,7 @@ export default function SessionDetailPage() {
     return (
       <div className="space-y-4">
         <RetroAlert tone="error" title={t("Session unavailable")}>
-          {error ?? 'Unknown error'}
+          {error ?? t("Unknown error")}
         </RetroAlert>
         <Link
           href="/sessions"
@@ -832,11 +833,10 @@ export default function SessionDetailPage() {
             <span className="block">
               <span className="hidden lg:inline">
                 {session.simulation_slug} {t("· Session")} {session.id.slice(0, 8)} ·{' '}
-                {session.messages.length} messages
+                {messageCountLabel(session.messages.length, locale)}
               </span>
               <span className="lg:hidden">
-                {t("Session")} {session.id.slice(0, 8)} · {session.messages.length}{' '}
-                messages
+                {t("Session")} {session.id.slice(0, 8)} · {messageCountLabel(session.messages.length, locale)}
               </span>
             </span>
             {/* Hidden while a call is live: the call surface owns the
@@ -961,9 +961,9 @@ export default function SessionDetailPage() {
 
           <RetroCard className="shrink-0" bodyClassName="!p-3 sm:!p-6">
             <QuotaNotice error={quotaError} />
-            {session?.practice_locale === 'ru' && (
+            {session && !localeSettings[siteLocale(session.practice_locale)].voice && (
               <p className="mb-2 text-sm text-secondary-600 dark:text-secondary-400">
-                {locale === 'ru' ? 'Русская практика доступна в текстовом чате.' : 'Russian practice is available in text chat.'}
+                {t("Practice in this language is available in text chat.")}
               </p>
             )}
             <ChatComposer onSend={async (content) => { setQuotaError(null); await handleSend(content); }} />

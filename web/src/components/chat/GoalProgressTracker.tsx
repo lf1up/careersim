@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslate } from '@/contexts/LocaleContext';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
+import { formatMessage } from '@/lib/locales';
 import React, { useState } from 'react';
 import clsx from 'clsx';
 
@@ -44,6 +45,7 @@ function normalizeStatus(value: unknown): GoalStatus {
 function resolveGoals(
   progress: GoalProgress[],
   goals: SimulationGoal[] | undefined,
+  goalLabel: string,
 ): ResolvedGoal[] {
   const progressByNumber = new Map<number, GoalProgress>();
   for (const p of progress) {
@@ -77,7 +79,9 @@ function resolveGoals(
     .sort((a, b) => (a.goalNumber ?? 0) - (b.goalNumber ?? 0))
     .map((p) => ({
       number: p.goalNumber,
-      title: typeof p.title === 'string' && p.title.length > 0 ? p.title : `Goal ${p.goalNumber}`,
+      title: typeof p.title === 'string' && p.title.length > 0
+        ? p.title
+        : `${goalLabel} ${p.goalNumber}`,
       keyBehaviors: [],
       successIndicators: [],
       isOptional: Boolean(p.isOptional),
@@ -242,7 +246,8 @@ export const GoalProgressSummary: React.FC<GoalProgressSummaryProps> = ({
   align = 'end',
 }) => {
   const t = useTranslate();
-  const resolved = resolveGoals(progress, goals);
+  const locale = useLocale();
+  const resolved = resolveGoals(progress, goals, t("Goal"));
   if (resolved.length === 0) return null;
   const { denominator, achieved, pct, optionalCount } = computeStats(resolved);
 
@@ -267,7 +272,7 @@ export const GoalProgressSummary: React.FC<GoalProgressSummaryProps> = ({
           aria-valuenow={achieved}
           aria-valuemin={0}
           aria-valuemax={denominator}
-          aria-label={`${achieved} of ${denominator} goals achieved`}
+          aria-label={formatMessage(t("{achieved} of {total} goals achieved"), { achieved, total: denominator }, locale)}
           className="h-1.5 w-14 max-[400px]:w-10 lg:h-2 lg:w-32 border-2 border-black dark:border-retro-ink-dark bg-white dark:bg-retro-surface-dark overflow-hidden shrink-0"
         >
           <div
@@ -276,11 +281,11 @@ export const GoalProgressSummary: React.FC<GoalProgressSummaryProps> = ({
           />
         </div>
         <span className="text-xs lg:text-sm font-monoRetro text-retro-ink dark:text-retro-ink-dark shrink-0">
-          {achieved}/{denominator}
+          {achieved.toLocaleString(locale)}/{denominator.toLocaleString(locale)}
           {optionalCount > 0 && (
             <span className="hidden lg:inline text-secondary-600 dark:text-secondary-400">
               {' '}
-              · {optionalCount} opt
+              · {formatMessage(t("{count} opt"), { count: optionalCount }, locale)}
             </span>
           )}
         </span>
@@ -307,7 +312,7 @@ export const GoalProgressChips: React.FC<GoalProgressChipsProps> = ({
 }) => {
   const t = useTranslate();
   const emptyMessage = suppliedText ?? t("This simulation has no tracked goals.");
-  const resolved = resolveGoals(progress, goals);
+  const resolved = resolveGoals(progress, goals, t("Goal"));
   // Track which chip's popover is open. We use a single state slot rather
   // than one per chip because at most one popover can be visible at a time.
   const [openGoal, setOpenGoal] = useState<number | null>(null);
