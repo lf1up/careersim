@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { landingTranslation, type LandingLocale } from '../lib/landing-i18n';
+import { defaultLandingLocale, landingTranslation, type LandingLocale } from '../lib/landing-i18n';
 
 interface Props {
   locale: LandingLocale;
@@ -31,7 +31,7 @@ const email = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
       <p>{t('Prefer email?')} <a href={`mailto:${email}`}>{email}</a></p>
     </div>
     <div class="request">
-      <form id="pilot-form" method="dialog" data-copy={JSON.stringify(copy)}>
+      <form id="pilot-form" method="dialog" data-copy={JSON.stringify(copy)} data-localized-errors={locale !== defaultLandingLocale ? '' : undefined}>
         <input type="text" name="website" tabindex="-1" autocomplete="off" hidden />
         <label>{t('Name')}<input name="name" required autocomplete="name" maxlength="120" placeholder={t('Alex Morgan')}/></label>
         <label>{t('Work email')}<input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="alex@company.com"/></label>
@@ -78,11 +78,10 @@ const email = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
 <script>
   import 'altcha';
   import 'altcha/i18n/ru';
-  import { defaultLandingLocale } from '../lib/landing-locales';
 
   const form = document.querySelector<HTMLFormElement>('#pilot-form')!;
   const copy = JSON.parse(form.dataset.copy!) as Record<string, string>;
-  const useLocalizedErrors = document.documentElement.lang !== defaultLandingLocale;
+  const useLocalizedErrors = form.hasAttribute('data-localized-errors');
   const draft = document.querySelector<HTMLFormElement>('#draft')!;
   const success = document.querySelector<HTMLElement>('#sent')!;
   const useCase = form.querySelector('select')!;
