@@ -343,6 +343,7 @@ export interface AnalyticsOverview {
     top_strengths: PhraseCount[];
     top_improvement_areas: PhraseCount[];
     tones: ToneCount[];
+    translation_unavailable?: boolean;
   };
   per_simulation: SimulationBreakdown[];
 }

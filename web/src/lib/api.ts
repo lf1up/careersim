@@ -361,8 +361,8 @@ export const apiClient = {
   },
 
   // ---------- analytics ----------
-  async getAnalyticsOverview(signal?: AbortSignal): Promise<AnalyticsOverview> {
-    return request<AnalyticsOverview>('/analytics/overview', { signal });
+  async getAnalyticsOverview(signal?: AbortSignal, locale?: SiteLocale): Promise<AnalyticsOverview> {
+    return request<AnalyticsOverview>(locale ? `/analytics/overview?locale=${locale}` : '/analytics/overview', { signal });
   },
 
   // ---------- streaming ----------

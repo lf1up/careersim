@@ -17,7 +17,7 @@ export interface AgentAvatarResponse {
   body: AsyncIterable<Buffer | Uint8Array | string>;
 }
 
-import type { PracticeLocale } from './locales.js';
+import type { Locale, PracticeLocale } from './locales.js';
 
 export interface AgentClient {
   health(): Promise<{ status: string }>;
@@ -45,6 +45,7 @@ export interface AgentClient {
    * on the agent side — the state is never mutated, so no snapshot round-trip.
    */
   debrief(args: { state: AgentWireState }): Promise<AgentDebriefResponse>;
+  translateInsights(locale: Locale, texts: string[]): Promise<{ translations: string[] }>;
   streamTurn(args: {
     state: AgentWireState;
     /** One or more user messages for this turn — each persists as its own bubble. */
@@ -236,6 +237,10 @@ export class HttpAgentClient implements AgentClient {
       { state: args.state },
       { signal: AbortSignal.timeout(DEBRIEF_TIMEOUT_MS) },
     );
+  }
+
+  translateInsights(locale: Locale, texts: string[]): Promise<{ translations: string[] }> {
+    return this.postJson('/analytics/insights/translate', { locale, texts }, { signal: AbortSignal.timeout(15_000) });
   }
 
   async *streamTurn(args: {

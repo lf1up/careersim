@@ -110,7 +110,7 @@ export default function AnalyticsPage() {
     const load = async () => {
       try {
         const [data, sims] = await Promise.all([
-          apiClient.getAnalyticsOverview(),
+          apiClient.getAnalyticsOverview(undefined, locale),
           apiClient.listSimulations(locale),
         ]);
         if (!cancelled) {
@@ -304,6 +304,11 @@ export default function AnalyticsPage() {
           <ScoreTrendStrip overview={overview} simulationBySlug={simulationBySlug} />
 
           {/* Tone + recurring feedback */}
+          {reports.translation_unavailable && (
+            <p role="status" className="text-sm text-secondary-600 dark:text-secondary-400">
+              {t("Some feedback is shown in its original language because its translation is unavailable.")}
+            </p>
+          )}
           {reports.analyzed_sessions > 0 && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <RetroPanel title={t("Emotional tone")}>
@@ -313,8 +318,8 @@ export default function AnalyticsPage() {
                   </p>
                 ) : (
                   <ul className="space-y-2">
-                    {reports.tones.map((tone) => (
-                      <li key={tone.tone} className="flex items-center justify-between gap-2">
+                    {reports.tones.map((tone, index) => (
+                      <li key={`${index}:${tone.tone}`} className="flex items-center justify-between gap-2">
                         <RetroBadge color="purple">{tone.tone}</RetroBadge>
                         <span className="text-sm font-monoRetro text-secondary-600 dark:text-secondary-400">
                           ×{tone.count.toLocaleString(locale)}
@@ -331,9 +336,9 @@ export default function AnalyticsPage() {
                   </p>
                 ) : (
                   <ul className="space-y-2.5">
-                    {reports.top_strengths.map((item) => (
+                    {reports.top_strengths.map((item, index) => (
                       <li
-                        key={item.text}
+                        key={`${index}:${item.text}`}
                         className="flex gap-2 text-sm text-retro-ink dark:text-retro-ink-dark"
                       >
                         <span aria-hidden className="shrink-0 font-monoRetro">
@@ -359,9 +364,9 @@ export default function AnalyticsPage() {
                   </p>
                 ) : (
                   <ul className="space-y-2.5">
-                    {reports.top_improvement_areas.map((item) => (
+                    {reports.top_improvement_areas.map((item, index) => (
                       <li
-                        key={item.text}
+                        key={`${index}:${item.text}`}
                         className="flex gap-2 text-sm text-retro-ink dark:text-retro-ink-dark"
                       >
                         <span aria-hidden className="shrink-0 font-monoRetro">

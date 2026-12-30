@@ -1,5 +1,6 @@
 import type { AgentAvatarResponse, AgentClient } from '../../src/agent/client.js';
 import { AgentRequestError } from '../../src/agent/client.js';
+import type { Locale } from '../../src/agent/locales.js';
 import type {
   AgentConversationResponse,
   AgentDebriefReport,
@@ -250,6 +251,10 @@ export class FakeAgent implements AgentClient {
       { role: 'ai', content: `proactive:${args.triggerType}` },
     ];
     return this.#buildResponse({ ...args.state, messages: nextMessages });
+  }
+
+  async translateInsights(_locale: Locale, texts: string[]): Promise<{ translations: string[] }> {
+    return { translations: texts };
   }
 
   async debrief(args: { state: AgentWireState }): Promise<AgentDebriefResponse> {

@@ -14,7 +14,7 @@ Two flavours per operation:
 import hmac
 import json
 import logging
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
@@ -162,6 +162,15 @@ class DebriefResponse(BaseModel):
     report: dict[str, Any] = Field(
         description="Structured debrief report (skills, tone, advice, key moments)",
     )
+
+
+class TranslateInsightsRequest(BaseModel):
+    locale: PracticeLocale
+    texts: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(min_length=1, max_length=20)
+
+
+class TranslateInsightsResponse(BaseModel):
+    translations: list[str]
 
 
 class SimulationParticipant(BaseModel):
@@ -467,6 +476,17 @@ def create_api_app() -> FastAPI:
         except Exception as e:
             logger.error(f"conversation/debrief failed: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error") from e
+
+    @app.post("/analytics/insights/translate", response_model=TranslateInsightsResponse)
+    async def translate_insights(req: TranslateInsightsRequest):
+        from ..services.eval_service import get_eval_service
+
+        try:
+            translations = await get_eval_service().translate_insights(req.locale, req.texts)
+            return TranslateInsightsResponse(translations=translations)
+        except Exception as exc:
+            logger.warning("Analytics insight translation failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=502, detail="Analytics translation unavailable") from exc
 
     # -- SSE streaming endpoints ----------------------------------------------
 

@@ -1,9 +1,11 @@
 import { asc, eq, sql } from 'drizzle-orm';
 
 import type { AgentDebriefReport, AgentGoalProgress } from '../../agent/types.js';
+import type { Locale } from '../../agent/locales.js';
 import type { AppDatabase } from '../../db/client.js';
 import { messages, sessions, voiceMinuteUsage } from '../../db/schema.js';
 import { readSimulationTitle } from '../sessions/sessions.service.js';
+import { insightLocale, type TranslateInsights } from './insights-translation.js';
 
 // ---------------------------------------------------------------------------
 // Aggregate, per-user analytics assembled from three sources:
@@ -91,12 +93,13 @@ export interface AnalyticsOverview {
     top_strengths: PhraseCount[];
     top_improvement_areas: PhraseCount[];
     tones: ToneCount[];
+    translation_unavailable?: boolean;
   };
   per_simulation: SimulationBreakdown[];
 }
 
 export interface AnalyticsService {
-  overview(userId: string): Promise<AnalyticsOverview>;
+  overview(userId: string, locale?: Locale): Promise<AnalyticsOverview>;
 }
 
 const TREND_LIMIT = 20;
@@ -145,9 +148,9 @@ function topPhrases(phrases: string[], limit: number): PhraseCount[] {
     .map(({ text, count }) => ({ text, count }));
 }
 
-export function createAnalyticsService(db: AppDatabase): AnalyticsService {
+export function createAnalyticsService(db: AppDatabase, translateInsights: TranslateInsights): AnalyticsService {
   return {
-    async overview(userId) {
+    async overview(userId, locale) {
       const sessionRows = await db
         .select()
         .from(sessions)
@@ -225,6 +228,7 @@ export function createAnalyticsService(db: AppDatabase): AnalyticsService {
       const strengths: string[] = [];
       const improvements: string[] = [];
       const toneCounts = new Map<string, number>();
+      const insightLocales = new Map<string, Locale>();
       let overallSum = 0;
 
       for (const row of analyzed) {
@@ -241,6 +245,12 @@ export function createAnalyticsService(db: AppDatabase): AnalyticsService {
         improvements.push(...(report.improvement_areas ?? []));
         const tone = (report.emotional_tone?.overall ?? '').trim().toLowerCase();
         if (tone) toneCounts.set(tone, (toneCounts.get(tone) ?? 0) + 1);
+        if (locale) {
+          for (const text of [tone, ...(report.strengths ?? []), ...(report.improvement_areas ?? [])]) {
+            const key = text.trim().toLowerCase();
+            if (key) insightLocales.set(key, insightLocale(text, row.stateSnapshot.practice_locale ?? 'en'));
+          }
+        }
       }
 
       const trend: ScoreTrendPoint[] = analyzed.slice(-TREND_LIMIT).map((row) => ({
@@ -310,6 +320,32 @@ export function createAnalyticsService(db: AppDatabase): AnalyticsService {
         b.last_played_at.localeCompare(a.last_played_at),
       );
 
+      const topStrengths = topPhrases(strengths, TOP_PHRASES_LIMIT);
+      const topImprovements = topPhrases(improvements, TOP_PHRASES_LIMIT);
+      const tones = [...toneCounts.entries()]
+        .map(([tone, count]) => ({ tone, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, TONES_LIMIT);
+      const translations = new Map<string, string>();
+      let translationUnavailable = false;
+      if (locale) {
+        const texts = [...new Set([
+          ...topStrengths.map(({ text }) => text),
+          ...topImprovements.map(({ text }) => text),
+          ...tones.map(({ tone }) => tone),
+        ])].filter(text => insightLocales.get(text.toLowerCase()) !== locale);
+        const translatable = texts.filter(text => text.length <= 2000).sort();
+        translationUnavailable = translatable.length !== texts.length;
+        if (translatable.length > 0) {
+          try {
+            const translated = await translateInsights(userId, locale, translatable);
+            translatable.forEach((text, index) => translations.set(text, translated[index]!));
+          } catch {
+            translationUnavailable = true;
+          }
+        }
+      }
+
       return {
         totals: {
           sessions: sessionRows.length,
@@ -343,12 +379,10 @@ export function createAnalyticsService(db: AppDatabase): AnalyticsService {
             .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
             .slice(0, SKILL_AVERAGES_LIMIT),
           trend,
-          top_strengths: topPhrases(strengths, TOP_PHRASES_LIMIT),
-          top_improvement_areas: topPhrases(improvements, TOP_PHRASES_LIMIT),
-          tones: [...toneCounts.entries()]
-            .map(([tone, count]) => ({ tone, count }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, TONES_LIMIT),
+          top_strengths: topStrengths.map(({ text, count }) => ({ text: translations.get(text) ?? text, count })),
+          top_improvement_areas: topImprovements.map(({ text, count }) => ({ text: translations.get(text) ?? text, count })),
+          tones: tones.map(({ tone, count }) => ({ tone: translations.get(tone) ?? tone, count })),
+          ...(translationUnavailable ? { translation_unavailable: true } : {}),
         },
         per_simulation: perSimulation.slice(0, PER_SIMULATION_LIMIT),
       };
