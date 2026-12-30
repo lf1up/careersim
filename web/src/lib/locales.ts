@@ -1,7 +1,7 @@
 export const defaultLocale = 'en';
 export const localeSettings = {
   en: { name: 'English', openGraph: 'en_US', voice: true },
-  ru: { name: 'Русский', openGraph: 'ru_RU', voice: false },
+  ru: { name: 'Русский', openGraph: 'ru_RU', voice: true },
 } as const;
 export type SiteLocale = keyof typeof localeSettings;
 export const siteLocales = Object.keys(localeSettings) as SiteLocale[];

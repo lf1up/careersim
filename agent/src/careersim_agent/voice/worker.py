@@ -349,8 +349,8 @@ async def _voice_entrypoint(ctx: Any) -> None:
 
     stt = None
     try:
-        stt = get_stt_provider(persona)
-        tts = get_tts_provider(persona)
+        stt = get_stt_provider(persona, practice_locale=adapter.practice_locale)
+        tts = get_tts_provider(persona, practice_locale=adapter.practice_locale)
     except Exception as exc:
         logger.error("provider init failed for %s: %s", session_id, exc)
         # Close anything already constructed so a failed init doesn't
@@ -795,7 +795,7 @@ async def _run_room_session(
         prior_end = speak_state.get("last_turn_end")
         finals: list[str] = []
         try:
-            async for r in stt.transcribe(_pcm()):  # type: ignore[attr-defined]
+            async for r in stt.transcribe(_pcm(), language=adapter.practice_locale):  # type: ignore[attr-defined]
                 await captions.publish(  # type: ignore[attr-defined]
                     Caption(
                         role="user",

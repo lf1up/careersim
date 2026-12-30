@@ -78,6 +78,13 @@ def test_compute_voice_signals_empty_returns_zeroed() -> None:
     assert sig.warnings == []
 
 
+def test_compute_voice_signals_russian_pacing_and_fillers() -> None:
+    turns = [_make_turn("human", "Эм, я уточню условия.", 0.0, 2.0)]
+    signals = compute_voice_signals(turns, practice_locale="ru")
+    assert signals.user_avg_wpm == 120.0
+    assert signals.user_filler_count == 1
+
+
 def test_compute_voice_signals_basic_pacing() -> None:
     # AI: 10 words in 5s → 120 wpm. User: 4 words in 2s → 120 wpm.
     turns = [

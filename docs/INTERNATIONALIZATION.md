@@ -58,7 +58,7 @@ Start with the opt-in route and one complete localized journey from landing to d
 
 ## Russian pilot for local review
 
-The pilot provides the Astro landing pages in Russian, including the home, business, privacy, terms, and security pages. It also provides the Russian catalog, sign-in and account email flows, and a Russian text session with localized debrief instructions. Choose English or Russian on the scenario page before starting a session. Opening the same session from another interface language keeps its practice language. Ghost articles are available in English. Russian voice is pending a provider trial.
+The pilot provides the Astro landing pages in Russian, including the home, business, privacy, terms, and security pages. It also provides the Russian catalog, sign-in and account email flows, and a Russian text session with localized debrief instructions. Choose English or Russian on the scenario page before starting a session. Opening the same session from another interface language keeps its practice language. Ghost articles are available in English. Russian voice uses the saved practice language. The local voice worker pairs multilingual Whisper with a Russian Piper voice.
 
 Start the usual local API, agent, and Next.js services from this branch. For a same-origin marketing check, build Astro with the public web origin set to `http://localhost:3000` and the app and simulations URLs pointing to that web app. Serve `landing/.vercel/output/static` on port 4321 with a static host that internally serves directory indexes for extensionless routes such as `/ru`, then set `LANDING_ORIGIN=http://localhost:4321` for a host-run web service. If the web service runs in Docker, use `http://host.docker.internal:4321` as its landing origin.
 

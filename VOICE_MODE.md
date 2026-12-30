@@ -131,6 +131,10 @@ Personas can override the TTS provider via
 `persona.voice.providerOverride`; see `agent/data/personas.json` for
 the per-persona voice blocks.
 
+For Russian practice, the local worker passes the saved session language to speech recognition. It uses `VOICE_WHISPER_MULTILINGUAL_MODEL` and the matching Piper voice from `VOICE_PIPER_LOCALE_VOICES`. The default Russian voice is [Piper Denis](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD).
+
+The image prefetches both languages. With an existing Docker model volume, warm it using `docker compose -f docker-compose.local.yml exec agent-voice python scripts/prefetch_voice_models.py` after updating the worker image.
+
 ## ✅ Smoke checklist
 
 Run through this list **before a release** and **after any change that

@@ -96,6 +96,10 @@ class LangGraphAdapter:
         persona = self._state.get("persona") or {}
         return dict(persona) if isinstance(persona, dict) else {}
 
+    @property
+    def practice_locale(self) -> str | None:
+        return self._state.get("practice_locale")
+
     def current_state_wire(self) -> dict[str, Any]:
         """Return the current state in the API wire format."""
         return serialize_state(self._state)
@@ -145,7 +149,7 @@ class LangGraphAdapter:
         it back to the API. Idempotent: calling twice will simply
         recompute against the current ``_voice_turns`` list.
         """
-        signals = compute_voice_signals(self._voice_turns)
+        signals = compute_voice_signals(self._voice_turns, practice_locale=self.practice_locale or "en")
         analysis_dict = self._state.get("analysis") or {}
         if not isinstance(analysis_dict, dict):
             analysis_dict = {}

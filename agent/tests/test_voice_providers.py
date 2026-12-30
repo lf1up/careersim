@@ -43,12 +43,14 @@ def _settings(**overrides: Any) -> SimpleNamespace:
         voice_stt_provider="whisper_local",
         voice_tts_provider="piper_local",
         voice_whisper_model="base.en",
+        voice_whisper_multilingual_model="base",
         voice_whisper_device="cpu",
         voice_whisper_compute_type="int8",
         voice_whisper_openai_model="whisper-1",
         voice_openai_tts_model="openai/gpt-4o-mini-tts",
         voice_piper_model_dir="/tmp/piper",
         voice_piper_default_voice="en_US-libritts_r-medium",
+        voice_piper_locale_voices={"ru": "ru_RU-denis-medium"},
         deepgram_api_key="",
         elevenlabs_api_key="",
         openai_api_key="sk-fake",
@@ -76,6 +78,11 @@ PERSONA = {
 # -----------------------------------------------------------------
 
 class TestSTTFactory:
+    def test_russian_practice_uses_multilingual_whisper(self) -> None:
+        provider = get_stt_provider(PERSONA, practice_locale="ru", settings_override=_settings())
+        assert isinstance(provider, WhisperLocalSTT)
+        assert provider._model_name == "base"
+
     def test_default_is_whisper_local(self) -> None:
         provider = get_stt_provider(PERSONA, settings_override=_settings())
         assert isinstance(provider, WhisperLocalSTT)
@@ -131,6 +138,11 @@ class TestSTTFactory:
 # -----------------------------------------------------------------
 
 class TestTTSFactory:
+    def test_russian_practice_uses_russian_piper_when_persona_pins_english(self) -> None:
+        provider = get_tts_provider(PERSONA, practice_locale="ru", settings_override=_settings())
+        assert isinstance(provider, PiperLocalTTS)
+        assert provider._persona_voice == "ru_RU-denis-medium"
+
     def test_default_is_piper_local(self) -> None:
         provider = get_tts_provider(PERSONA, settings_override=_settings())
         assert isinstance(provider, PiperLocalTTS)

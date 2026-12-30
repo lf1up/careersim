@@ -157,5 +157,9 @@ RUN mkdir -p /app/.piper_models /app/.hf_cache \
 USER appuser
 RUN python /app/scripts/prefetch_voice_models.py || true
 
+# Probe the LiveKit worker status server instead of the inherited Gradio port.
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=30s \
+    CMD python -c "import os, httpx; port = os.getenv('PORT') or os.getenv('HEALTH_PORT') or '8081'; httpx.get(f'http://localhost:{port}/', timeout=5.0).raise_for_status()"
+
 # Voice worker entry point — joins LiveKit rooms minted by the API.
 CMD ["python", "-m", "careersim_agent.main", "--serve", "voice"]

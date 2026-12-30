@@ -17,10 +17,12 @@ this only no-ops when invoked outside that flow.
 from __future__ import annotations
 
 import logging
-import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
+
+from careersim_agent.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -41,28 +43,20 @@ PIPER_VOICES = (
     "en_US-ryan-high",
 )
 
-WHISPER_MODEL = os.environ.get("VOICE_WHISPER_MODEL", "base.en")
-
-
-def _prefetch_piper(model_dir: Path) -> None:
+def _prefetch_piper(model_dir: Path, voices: tuple[str, ...]) -> None:
     model_dir.mkdir(parents=True, exist_ok=True)
     base = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 
-    for voice_id in PIPER_VOICES:
+    for voice_id in voices:
         # Voice files are split as "lang/locale/voice/quality"
         # (e.g. en/en_US/libritts_r/medium). Resolve programmatically
         # to keep this script tolerant of new voices.
-        if not voice_id.startswith("en_US-"):
-            logger.warning("piper prefetch only supports en_US voices currently")
+        voice = re.fullmatch(r"([a-z]{2,3})_([A-Z]{2})-([\w-]+)-(x_low|low|medium|high)", voice_id)
+        if not voice:
+            logger.info("skipping non-catalog Piper voice %s", voice_id)
             continue
-        rest = voice_id[len("en_US-"):]
-        # voice slug + quality split
-        parts = rest.rsplit("-", 1)
-        if len(parts) != 2:
-            logger.warning("malformed voice id: %s", voice_id)
-            continue
-        slug, quality = parts
-        url_prefix = f"{base}/en/en_US/{slug}/{quality}"
+        language, region, slug, quality = voice.groups()
+        url_prefix = f"{base}/{language}/{language}_{region}/{slug}/{quality}"
 
         for suffix in (".onnx", ".onnx.json"):
             target = model_dir / f"{voice_id}{suffix}"
@@ -78,7 +72,7 @@ def _prefetch_piper(model_dir: Path) -> None:
             tmp_path = target.with_name(f"{target.name}.tmp")
             try:
                 urllib.request.urlretrieve(url, tmp_path)
-                os.replace(tmp_path, target)
+                tmp_path.replace(target)
             except Exception as exc:
                 tmp_path.unlink(missing_ok=True)
                 logger.warning("piper prefetch failed for %s: %s", url, exc)
@@ -109,9 +103,11 @@ def _prefetch_whisper(model: str) -> None:
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    piper_dir = Path(os.environ.get("VOICE_PIPER_MODEL_DIR", "/app/.piper_models"))
-    _prefetch_piper(piper_dir)
-    _prefetch_whisper(WHISPER_MODEL)
+    settings = get_settings()
+    voices = tuple(dict.fromkeys((*PIPER_VOICES, *settings.voice_piper_locale_voices.values())))
+    _prefetch_piper(Path(settings.voice_piper_model_dir), voices)
+    for model in dict.fromkeys((settings.voice_whisper_model, settings.voice_whisper_multilingual_model)):
+        _prefetch_whisper(model)
     return 0
 
 
