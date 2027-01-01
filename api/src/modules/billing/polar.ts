@@ -162,14 +162,15 @@ export function createPolarProvider(config: BillingConfig): BillingProvider {
     async createCheckout({ userId, choice, attemptId }) {
       const product = productForChoice(config, choice, "polar");
       if (!product) throw new Error("Product is not configured");
-      const alternatives = buildPlanCatalog(config).plans.flatMap(
-        ({ tier, availability, prices }) =>
+      const alternatives = buildPlanCatalog(config)
+        .plans.flatMap(({ tier, availability, prices }) =>
           tier !== "free" && availability === "available"
             ? prices.map(({ interval }) =>
                 productForChoice(config, { tier, interval }, "polar"),
               )
             : [],
-      );
+        )
+        .filter(Boolean);
       const result = await polar.checkouts.create({
         // Polar only permits switching to products included at creation.
         products: [...new Set([product, ...alternatives])],

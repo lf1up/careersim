@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { freemiusConfig } from "./helpers/freemius.js";
 import { loadEnv } from "../src/config/env.js";
 import { createPolarProvider } from "../src/modules/billing/polar.js";
 
 const config = () =>
   loadEnv({
+    FREEMIUS_ENABLED: "false",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",
@@ -161,6 +163,25 @@ describe("Polar adapter through the installed versioned SDK", () => {
     });
     expect(
       JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body)).products,
+    ).toEqual(["plus-month", "plus-year"]);
+  });
+  it("omits unconfigured Polar alternatives when Freemius makes Pro available", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json(checkout));
+    vi.stubGlobal("fetch", fetcher);
+    await createPolarProvider({
+      ...freemiusConfig(),
+      POLAR_ENABLED: true,
+      POLAR_ACCESS_TOKEN: "test-token",
+      POLAR_PLUS_MONTHLY_PRODUCT_ID: "plus-month",
+      POLAR_PLUS_YEARLY_PRODUCT_ID: "plus-year",
+      BILLING_COUNTRY_PROVIDERS: { US: "polar" },
+    }).createCheckout({
+      userId: "immutable-user",
+      choice: { tier: "plus", interval: "month" },
+      attemptId: "attempt",
+    });
+    expect(
+      JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).products,
     ).toEqual(["plus-month", "plus-year"]);
   });
   it("changes the product on the existing checkout without creating another session", async () => {

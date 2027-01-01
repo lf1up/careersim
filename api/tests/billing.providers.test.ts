@@ -70,6 +70,9 @@ it("makes no calls to a disabled provider even when an adapter and credentials e
   polar.failFetch = true;
   const creem = new FakeBillingProvider();
   const config = loadEnv({
+    FREEMIUS_ENABLED: "false",
+    CREEM_ENABLED: "true",
+    BILLING_DEFAULT_PROVIDER: "creem",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",
@@ -89,6 +92,9 @@ it("makes no calls to a disabled provider even when an adapter and credentials e
 
 function configFixture(routes = "") {
   return loadEnv({
+    FREEMIUS_ENABLED: "false",
+    CREEM_ENABLED: "true",
+    BILLING_DEFAULT_PROVIDER: "creem",
     DATABASE_URL: "postgres://test",
     AGENT_API_URL: "http://test",
     JWT_SECRET: "test-secret-test-secret",

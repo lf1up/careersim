@@ -14,11 +14,24 @@ function footer(html, pageUrl) {
     .replace(/\s+/g, ' ');
 }
 
+function mainNavigation(html, pageUrl) {
+  const nav = html.match(/<nav\b[^>]*id="nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(nav, `Main navigation is missing on ${pageUrl}`);
+  return [...nav.matchAll(/href="([^"]+)"/g)].map(([, href]) => new URL(href, pageUrl).href);
+}
+
 const expected = footer(homepage, siteUrl);
+const homeLinks = mainNavigation(homepage, siteUrl);
 assert.match(expected, /href="[^"]+\/contact"[^>]*>Contact<\/a>/, 'Contact must link to the app Contact page.');
 
 for (const page of ['privacy', 'terms', 'security']) {
   const html = await readFile(new URL(`${page}/index.html`, output), 'utf8');
-  assert.ok(footer(html, new URL(page, siteUrl)) === expected, `${page} footer differs from the homepage.`);
+  const url = new URL(page, siteUrl);
+  assert.ok(footer(html, url) === expected, `${page} footer differs from the homepage.`);
+  assert.deepEqual(mainNavigation(html, url), homeLinks, `${page} navigation differs from the homepage.`);
+  const headings = [...html.matchAll(/<h2\b([^>]*)>/g)];
+  const ids = headings.map(([, attributes]) => attributes.match(/\bid="([^"]+)"/)?.[1]);
+  assert.ok(ids.length && ids.every(Boolean), `${page} sections need IDs for the table of contents.`);
+  assert.equal(new Set(ids).size, ids.length, `${page} has duplicate section IDs.`);
 }
-console.log('Homepage, Privacy, Terms, and Security footers match, including link destinations.');
+console.log('Shared navigation, footer links, and legal section IDs passed.');

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildTestApp, registerAndAuth, type TestHarness } from './helpers/build-test-app.js';
 
 const key = 'test-voice-internal-key';
@@ -28,12 +28,17 @@ describe('voice routes with call identity and cumulative checkpoints', () => {
       payload: { sequence, cumulative_seconds: seconds, ended: false, ...extra } });
   }
   it('mints a ten-minute credential with call identity and reuses the active room on rejoin', async () => {
-    const a = (await start()).json(); const b = (await start()).json();
-    expect(a.call_id).toMatch(/^[0-9a-f-]{36}$/); expect(b.call_id).toBe(a.call_id); expect(b.room).toBe(a.room);
-    expect(Date.parse(a.expires_at) - at.getTime()).toBe(600000);
-    const token = JSON.parse(Buffer.from(a.token.split('.')[1], 'base64url').toString());
-    expect(token.exp - token.nbf).toBe(600);
-    expect(JSON.parse(token.metadata)).toEqual({ session_id: sessionId, call_id: a.call_id });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const a = (await start()).json(); const b = (await start()).json();
+      expect(a.call_id).toMatch(/^[0-9a-f-]{36}$/); expect(b.call_id).toBe(a.call_id); expect(b.room).toBe(a.room);
+      expect(Date.parse(a.expires_at) - at.getTime()).toBe(600000);
+      const token = JSON.parse(Buffer.from(a.token.split('.')[1], 'base64url').toString());
+      expect(token.exp - token.nbf).toBe(600);
+      expect(JSON.parse(token.metadata)).toEqual({ session_id: sessionId, call_id: a.call_id });
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('requires ownership to start and end the exact call', async () => {
     const call = (await start()).json(); const bob = await registerAndAuth(h.app, 'bob@voice.test');

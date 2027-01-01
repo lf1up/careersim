@@ -11,7 +11,7 @@ dependencies = [
     "langchain-openai>=0.2.0",
     "langchain-chroma>=0.2.0",
     "langchain-text-splitters>=0.3.0",
-    # Patched orjson fork. The extra provides the legacy import for dependencies.
+    # Patched orjson fork. The extra keeps existing transitive imports working.
     "meteorjson[orjson]>=3.13.0,<4",
     # Floor raised for PYSEC-2026-2179 (fixed in 6.16.0).
     "gradio>=6.16.0",
@@ -61,7 +61,7 @@ voice-cloud = [
 ]
 
 [tool.uv]
-# Upstream orjson still carries PYSEC-2026-4403, -4405, and -4406.
+# PYSEC-2026-4403 through PYSEC-2026-4406. Legacy imports use meteorjson.
 exclude-dependencies = ["orjson"]
 override-dependencies = [
     # Gradio 6.30.0 still requires pillow<13. 13.0.0 fixes the parser CVEs (PYSEC-2026-4327).
@@ -86,8 +86,9 @@ constraint-dependencies = [
     "opentelemetry-api>=1.45.1",
     # PYSEC-2026-4322 / CVE-2026-111497. Transitive via gradio. Decoder OOB write.
     "brotli>=1.2.1",
-    # CVE-2026-144352 and related advisories. Transitive via huggingface-hub and torch.
-    "filelock>=4.3.0",
+    # CVE-2026-112940 and the December 2026 filelock set (fixed in 4.3.0, latest 4.3.3).
+    # Transitive via huggingface-hub and torch. Both allow an unpinned filelock.
+    "filelock>=4.3.3",
 ]
 
 [build-system]

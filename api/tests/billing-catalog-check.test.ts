@@ -13,6 +13,7 @@ const ids = [
   "44444444-4444-4444-8444-444444444444",
 ];
 const configured = {
+  FREEMIUS_ENABLED: "false",
   CREEM_ENABLED: "false",
   POLAR_ENABLED: "true",
   ...Object.fromEntries(
@@ -30,6 +31,8 @@ const creemIds = [
   "prod_proYearly",
 ];
 const creemConfigured = {
+  FREEMIUS_ENABLED: "false",
+  CREEM_ENABLED: "true",
   CREEM_API_KEY: "private-creem-key",
   ...Object.fromEntries(
     expectedProducts.map(({ key }, index) => [
@@ -383,7 +386,7 @@ it("rejects a legacy tier environment before reading Polar products", async () =
 });
 
 describe("concurrent provider catalog audit", () => {
-  it("defaults to Creem and ignores disabled Polar configuration", async () => {
+  it("audits explicitly enabled Creem and ignores disabled Polar configuration", async () => {
     const request = vi.fn<typeof fetch>(async (input) =>
       Response.json(
         creemProduct(new URL(String(input)).pathname.split("/").at(-1)!),
@@ -453,12 +456,42 @@ describe("concurrent provider catalog audit", () => {
     expect(
       (
         await runBillingCatalogCheck(
-          { CREEM_ENABLED: "false", POLAR_ENABLED: "false" },
+          {
+            FREEMIUS_ENABLED: "false",
+            CREEM_ENABLED: "false",
+            POLAR_ENABLED: "false",
+          },
           request,
         )
       ).ok,
     ).toBe(true);
     expect(request).not.toHaveBeenCalled();
+  });
+  it("still audits Creem and Polar when enabled Freemius configuration fails", async () => {
+    const request = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      const id = url.pathname.split("/").at(-1)!;
+      return Response.json(
+        url.hostname === "test-api.creem.io" ? creemProduct(id) : product(id),
+      );
+    });
+    const result = await runBillingCatalogCheck(
+      {
+        ...configured,
+        ...creemConfigured,
+        FREEMIUS_ENABLED: "true",
+        POLAR_ACCESS_TOKEN: "private-polar-key",
+      },
+      request,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toContain(
+      "freemius/catalog: invalid configuration",
+    );
+    expect(result.lines.filter((line) => line.endsWith(": OK"))).toHaveLength(
+      8,
+    );
+    expect(request).toHaveBeenCalledTimes(8);
   });
   it.each([
     { CREEM_ENABLED: "private-invalid" },

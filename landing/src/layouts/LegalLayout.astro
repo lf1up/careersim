@@ -1,32 +1,33 @@
 ---
 import Analytics from '@vercel/analytics/astro';
+import Icon from '../components/Icon.astro';
+import LandingHeader from '../components/LandingHeader.astro';
 import LandingFooter from '../components/LandingFooter.astro';
 import { landingAnalyticsProps } from '../lib/analytics';
-import '../styles/global.css';
+import '../styles/marketing.css';
+import '../styles/legal.css';
 
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
-const githubUrl = import.meta.env.LANDING_GITHUB_URL ?? 'https://github.com/lf1up/careersim';
-const appUrl = import.meta.env.LANDING_APP_URL ?? 'https://careersim.local/register';
-// Only set when the web blog is live — unset hides Blog nav/footer links.
-const blogUrl = import.meta.env.LANDING_BLOG_URL?.trim() || '';
 const contactEmail = import.meta.env.LANDING_CONTACT_EMAIL ?? 'hello@careersim.local';
-const analyticsProps = landingAnalyticsProps();
+
+const documents = [
+  { path: '/privacy', label: 'Privacy', icon: 'lock' },
+  { path: '/terms', label: 'Terms', icon: 'file-text' },
+  { path: '/security', label: 'Security', icon: 'shield' },
+] as const;
 
 interface Props {
   title: string;
   description: string;
-  kicker: string;
   lastUpdated: string;
-  pagePath: string;
+  pagePath: (typeof documents)[number]['path'];
   pageTitle?: string;
 }
 
-const { title, description, kicker, lastUpdated, pagePath, pageTitle: pageTitleProp } = Astro.props;
-const pageTitle = pageTitleProp ?? `${title} | ${siteName}`;
+const { title, description, lastUpdated, pagePath, pageTitle = `${title} | ${siteName}` } = Astro.props;
 const canonicalUrl = `${siteUrl.replace(/\/$/, '')}${pagePath}`;
-
-const githubIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.4 3-.405 1.02.005 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg>`;
+const accent = title.lastIndexOf(' ') + 1;
 ---
 
 <!doctype html>
@@ -45,61 +46,105 @@ const githubIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule=
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
-    <meta name="theme-color" content="#fffdf5" />
+    <meta name="theme-color" content="#dfe5ff" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{pageTitle}</title>
   </head>
-  <body>
-    <header class="site-header">
-      <a class="wordmark" href={siteUrl} aria-label={`${siteName} home`}>
-        {siteName}
-        <span class="status-pill">Beta</span>
-      </a>
-
-      <nav class="nav-links" aria-label="Site sections">
-        <a href={`${siteUrl}/#use-cases`}>Use cases</a>
-        <a href={`${siteUrl}/#personas`}>Personas</a>
-        <a href={`${siteUrl}/#how-it-works`}>How it works</a>
-        <a href={`${siteUrl}/#faq`}>FAQ</a>
-        {blogUrl ? <a href={blogUrl}>Blog</a> : null}
-      </nav>
-
-      <div class="header-actions">
-        <a class="icon-button" href={githubUrl} target="_blank" rel="noreferrer" aria-label={`View ${siteName} on GitHub`}>
-          <Fragment set:html={githubIcon} />
-        </a>
-        <a class="button button-light header-b2b" href={`${siteUrl}/business`}>Business</a>
-        <a class="button button-accent header-cta" href={appUrl} data-compact="Practice">Start practicing</a>
-      </div>
-    </header>
-
-    <main>
-      <section class="legal-hero section-paper" aria-labelledby="legal-title">
-        <div class="legal-hero-inner">
-          <p class="legal-eyebrow">{kicker}</p>
-          <h1 id="legal-title">{title}</h1>
+  <body id="top">
+    <LandingHeader />
+    <main id="main" tabindex="-1">
+      <section class="hero legal-hero" aria-labelledby="legal-title">
+        <div class="wrap">
+          <nav aria-label="Legal documents">
+            {documents.map(({ path, label, icon }) => (
+              <a href={path} aria-current={path === pagePath ? 'page' : undefined}>
+                <Icon name={icon} size={21} />{label}
+              </a>
+            ))}
+          </nav>
+          <h1 id="legal-title">{title.slice(0, accent)}<mark class:list={{ 'after-word': accent > 0 }}>{title.slice(accent)}<Icon name="equals-bold" /></mark></h1>
           <p class="legal-summary">{description}</p>
-          <p class="legal-meta">
-            <span>Last updated</span>
-            <strong>{lastUpdated}</strong>
-          </p>
+          <p class="legal-meta"><Icon name="calendar-blank" size={19} /> Last updated {lastUpdated}</p>
         </div>
       </section>
 
-      <section class="legal-body section-white">
-        <article class="legal-content">
+      <div class="wrap legal-body">
+        <nav class="contents" aria-label="On this page" hidden>
+          <strong>On this page</strong>
+          <button type="button" aria-expanded="false" aria-controls="sections">
+            On this page <Icon name="caret-down-bold" size={18} />
+          </button>
+          <ol id="sections"></ol>
+        </nav>
+        <article class="legal-content" id="overview" aria-labelledby="legal-title">
           <slot />
-          <p class="legal-questions">
-            Questions about this page? Email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
-          </p>
+          <div class="legal-end">
+            {pagePath !== '/terms' && (
+              <p>Questions about this page? Email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p>
+            )}
+            <a class="to-top" href="#top">Back to top <Icon name="arrow-up-bold" size={18} /></a>
+          </div>
         </article>
-      </section>
-
-      <section class="cta-section legal-cta">
-        <LandingFooter />
-      </section>
+      </div>
     </main>
+    <div class="bottom"><div class="wrap"><LandingFooter /></div></div>
+    <Analytics {...landingAnalyticsProps()} />
+    <script>
+      const contents = document.querySelector<HTMLElement>('.contents')!;
+      const toggle = contents.querySelector('button')!;
+      const list = contents.querySelector('ol')!;
+      const headings = [...document.querySelectorAll<HTMLElement>('#overview, .legal-content h2[id]')];
+      const links = headings.map((heading, i) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = i === 0 ? 'Overview' : heading.textContent;
+        item.append(link);
+        list.append(item);
+        return link;
+      });
+      contents.hidden = false;
+      toggle.addEventListener('click', () => {
+        toggle.ariaExpanded = String(toggle.ariaExpanded !== 'true');
+      });
+      list.addEventListener('click', event => {
+        if (event.target instanceof HTMLAnchorElement) toggle.ariaExpanded = 'false';
+      });
+      contents.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && toggle.ariaExpanded === 'true') {
+          toggle.ariaExpanded = 'false';
+          toggle.focus();
+        }
+      });
 
-    <Analytics {...analyticsProps} />
+      const header = document.querySelector('header')!;
+      let active = -1;
+      function highlightSection() {
+        const threshold = header.offsetHeight + 48;
+        let index = 0;
+        for (let i = 1; i < headings.length; i++) {
+          if (headings[i].getBoundingClientRect().top > threshold) break;
+          index = i;
+        }
+        // The final heading may never reach the sticky header on a tall screen.
+        if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1) {
+          index = headings.length - 1;
+        }
+        if (index === active) return;
+        links[active]?.removeAttribute('aria-current');
+        active = index;
+        const link = links[active];
+        link.setAttribute('aria-current', 'location');
+        if (list.scrollHeight > list.clientHeight && !list.matches(':focus-within')) {
+          const top = link.offsetTop;
+          if (top < list.scrollTop || top + link.offsetHeight > list.scrollTop + list.clientHeight) {
+            list.scrollTop = top - list.clientHeight / 2;
+          }
+        }
+      }
+      highlightSection();
+      window.addEventListener('scroll', highlightSection, { passive: true });
+      window.addEventListener('resize', highlightSection);
+    </script>
   </body>
 </html>

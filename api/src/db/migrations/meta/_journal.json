@@ -106,6 +106,27 @@
       "when": 1795248061333,
       "tag": "0014_billing_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796076000000,
+      "tag": "0015_freemius",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796844398771,
+      "tag": "0016_billing_checkout_claim",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796861641356,
+      "tag": "0017_billing_dispute_provenance",
+      "breakpoints": true
     }
   ]
 }
