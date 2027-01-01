@@ -1,8 +1,8 @@
 /**
  * Host contract for build-time web plugins.
  *
- * Plugin pages are copied into `src/app/(app)/(plugins)/` and
- * `src/app/(public)/(plugins)/` before `next build`. Those nested route
+ * Plugin pages are copied into `src/app/[locale]/(app)/(plugins)/` and
+ * `src/app/[locale]/(public)/(plugins)/` before `next build`. Those nested route
  * groups inherit the signed-in and public layouts, so the host does not
  * register their URLs itself. The registry module (`@careersim/plugins`)
  * only carries data: nav items, link overrides, and robots rules. It must

@@ -14,12 +14,13 @@ Two flavours per operation:
 import hmac
 import json
 import logging
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from ..locales import PracticeLocale
 from .. import __version__
 from ..config import get_settings
 from ..services.conversation_service import (
@@ -104,6 +105,7 @@ class InitRequest(BaseModel):
     """Initialise a new conversation. The backend supplies the session_id."""
     simulation_slug: str
     session_id: Optional[str] = None
+    practice_locale: PracticeLocale | None = None
 
 
 class TurnRequest(BaseModel):
@@ -160,6 +162,15 @@ class DebriefResponse(BaseModel):
     report: dict[str, Any] = Field(
         description="Structured debrief report (skills, tone, advice, key moments)",
     )
+
+
+class TranslateInsightsRequest(BaseModel):
+    locale: PracticeLocale
+    texts: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(min_length=1, max_length=20)
+
+
+class TranslateInsightsResponse(BaseModel):
+    translations: list[str]
 
 
 class SimulationParticipant(BaseModel):
@@ -345,18 +356,18 @@ def create_api_app() -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     @app.get("/simulations", response_model=SimulationsResponse)
-    async def list_simulations():
+    async def list_simulations(locale: PracticeLocale = "en"):
         svc = get_conversation_service()
         return SimulationsResponse(
-            simulations=[SimulationItem(**s) for s in svc.list_simulations()],
+            simulations=[SimulationItem(**s) for s in svc.list_simulations(locale)],
         )
 
     @app.get("/simulations/{slug}", response_model=SimulationDetail)
-    async def get_simulation(slug: str):
+    async def get_simulation(slug: str, locale: PracticeLocale = "en"):
         """Return the full user-facing detail for a single simulation."""
         svc = get_conversation_service()
         try:
-            return SimulationDetail(**svc.get_simulation(slug))
+            return SimulationDetail(**svc.get_simulation(slug, locale))
         except ValueError as e:
             raise HTTPException(status_code=404, detail=str(e))
 
@@ -398,6 +409,7 @@ def create_api_app() -> FastAPI:
             state = svc.init_session(
                 simulation_slug=req.simulation_slug,
                 session_id=req.session_id,
+                practice_locale=req.practice_locale,
             )
             # `create_initial_state` already resolved "sometimes" into a
             # concrete start decision and stored it on the state.
@@ -465,6 +477,17 @@ def create_api_app() -> FastAPI:
             logger.error(f"conversation/debrief failed: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error") from e
 
+    @app.post("/analytics/insights/translate", response_model=TranslateInsightsResponse)
+    async def translate_insights(req: TranslateInsightsRequest):
+        from ..services.eval_service import get_eval_service
+
+        try:
+            translations = await get_eval_service().translate_insights(req.locale, req.texts)
+            return TranslateInsightsResponse(translations=translations)
+        except Exception as exc:
+            logger.warning("Analytics insight translation failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=502, detail="Analytics translation unavailable") from exc
+
     # -- SSE streaming endpoints ----------------------------------------------
 
     @app.post("/conversation/init/stream")
@@ -475,6 +498,7 @@ def create_api_app() -> FastAPI:
             state = svc.init_session(
                 simulation_slug=req.simulation_slug,
                 session_id=req.session_id,
+                practice_locale=req.practice_locale,
             )
             # See `create_initial_state`: "sometimes" is resolved once at
             # init and surfaced as `proactive_trigger == "start"`.

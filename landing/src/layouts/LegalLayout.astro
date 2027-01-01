@@ -6,6 +6,7 @@ import LandingFooter from '../components/LandingFooter.astro';
 import { landingAnalyticsProps } from '../lib/analytics';
 import '../styles/marketing.css';
 import '../styles/legal.css';
+import { landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
 
 const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
 const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
@@ -18,6 +19,7 @@ const documents = [
 ] as const;
 
 interface Props {
+  locale?: LandingLocale;
   title: string;
   description: string;
   lastUpdated: string;
@@ -25,24 +27,28 @@ interface Props {
   pageTitle?: string;
 }
 
-const { title, description, lastUpdated, pagePath, pageTitle = `${title} | ${siteName}` } = Astro.props;
-const canonicalUrl = `${siteUrl.replace(/\/$/, '')}${pagePath}`;
+const { locale = 'en', title, description, lastUpdated, pagePath, pageTitle = `${title} | ${siteName}` } = Astro.props;
+const t = landingTranslation(locale);
+const canonicalUrl = new URL(landingPath(pagePath, locale), siteUrl).href;
 const accent = title.lastIndexOf(' ') + 1;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
+    {supportedLandingLocales.map(value => (
+      <link rel="alternate" hreflang={value} href={new URL(landingPath(pagePath, value), siteUrl).href} />
+    ))}
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="article" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:site_name" content={siteName} />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content={landingLocales[locale].openGraph} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
@@ -51,28 +57,28 @@ const accent = title.lastIndexOf(' ') + 1;
     <title>{pageTitle}</title>
   </head>
   <body id="top">
-    <LandingHeader />
+    <LandingHeader {locale} />
     <main id="main" tabindex="-1">
-      <section class="hero legal-hero" aria-labelledby="legal-title">
+      <section class:list={['hero legal-hero', { 'privacy-hero': pagePath === '/privacy' }]} aria-labelledby="legal-title">
         <div class="wrap">
-          <nav aria-label="Legal documents">
+          <nav aria-label={t('Legal documents')}>
             {documents.map(({ path, label, icon }) => (
-              <a href={path} aria-current={path === pagePath ? 'page' : undefined}>
-                <Icon name={icon} size={21} />{label}
+              <a href={landingPath(path, locale)} aria-current={path === pagePath ? 'page' : undefined}>
+                <Icon name={icon} size={21} />{t(label)}
               </a>
             ))}
           </nav>
           <h1 id="legal-title">{title.slice(0, accent)}<mark class:list={{ 'after-word': accent > 0 }}>{title.slice(accent)}<Icon name="equals-bold" /></mark></h1>
           <p class="legal-summary">{description}</p>
-          <p class="legal-meta"><Icon name="calendar-blank" size={19} /> Last updated {lastUpdated}</p>
+          <p class="legal-meta"><Icon name="calendar-blank" size={19} /> {t('Last updated')} {lastUpdated}</p>
         </div>
       </section>
 
       <div class="wrap legal-body">
-        <nav class="contents" aria-label="On this page" hidden>
-          <strong>On this page</strong>
+        <nav class="contents" data-overview={t('Overview')} aria-label={t('On this page')} hidden>
+          <strong>{t('On this page')}</strong>
           <button type="button" aria-expanded="false" aria-controls="sections">
-            On this page <Icon name="caret-down-bold" size={18} />
+            {t('On this page')} <Icon name="caret-down-bold" size={18} />
           </button>
           <ol id="sections"></ol>
         </nav>
@@ -80,14 +86,14 @@ const accent = title.lastIndexOf(' ') + 1;
           <slot />
           <div class="legal-end">
             {pagePath !== '/terms' && (
-              <p>Questions about this page? Email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p>
+              <p>{t('Questions about this page? Email')} <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p>
             )}
-            <a class="to-top" href="#top">Back to top <Icon name="arrow-up-bold" size={18} /></a>
+            <a class="to-top" href="#top">{t('Back to top')} <Icon name="arrow-up-bold" size={18} /></a>
           </div>
         </article>
       </div>
     </main>
-    <div class="bottom"><div class="wrap"><LandingFooter /></div></div>
+    <div class="bottom"><div class="wrap"><LandingFooter {locale} {pagePath} /></div></div>
     <Analytics {...landingAnalyticsProps()} />
     <script>
       const contents = document.querySelector<HTMLElement>('.contents')!;
@@ -98,7 +104,7 @@ const accent = title.lastIndexOf(' ') + 1;
         const item = document.createElement('li');
         const link = document.createElement('a');
         link.href = '#' + heading.id;
-        link.textContent = i === 0 ? 'Overview' : heading.textContent;
+        link.textContent = i === 0 ? contents.dataset.overview! : heading.textContent;
         item.append(link);
         list.append(item);
         return link;

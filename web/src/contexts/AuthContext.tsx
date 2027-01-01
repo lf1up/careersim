@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from './LocaleContext';
 import React, {
   createContext,
   useCallback,
@@ -88,6 +89,7 @@ export const useAuth = (): AuthContextType => {
 };
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const locale = useLocale();
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   useEffect(() => {
@@ -133,7 +135,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     ): Promise<PendingRegistration> => {
       dispatch({ type: 'SET_LOADING', payload: true });
       try {
-        const pending = await apiClient.register(email, password, altcha);
+        const pending = await apiClient.register(email, password, altcha, locale);
         // Registration no longer returns a JWT — the user must still
         // confirm their email. Surface it in state, but don't flip to
         // authenticated.
@@ -145,14 +147,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         throw err;
       }
     },
-    [],
+    [locale],
   );
 
   const resendVerification = useCallback(
     async (email: string) => {
-      await apiClient.resendVerification(email);
+      await apiClient.resendVerification(email, locale);
     },
-    [],
+    [locale],
   );
 
   const verifyEmail = useCallback(async (email: string, code: string, password?: string) => {
@@ -170,8 +172,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const requestEmailLink = useCallback(async (email: string, altcha?: string) => {
-    await apiClient.requestEmailLink(email, altcha);
-  }, []);
+    await apiClient.requestEmailLink(email, altcha, locale);
+  }, [locale]);
 
   const consumeMagicLink = useCallback(async (token: string) => {
     dispatch({ type: 'SET_LOADING', payload: true });
@@ -188,8 +190,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const forgotPassword = useCallback(async (email: string, altcha?: string) => {
-    await apiClient.forgotPassword(email, altcha);
-  }, []);
+    await apiClient.forgotPassword(email, altcha, locale);
+  }, [locale]);
 
   const resetPassword = useCallback(async (token: string, password: string) => {
     dispatch({ type: 'SET_LOADING', payload: true });
@@ -216,10 +218,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const requestEmailChange = useCallback(
     async (newEmail: string, currentPassword?: string) => {
-      await apiClient.requestEmailChange(newEmail, currentPassword);
+      await apiClient.requestEmailChange(newEmail, currentPassword, locale);
       toast.success('Check your new inbox for a 6-digit code');
     },
-    [],
+    [locale],
   );
 
   const confirmEmailChange = useCallback(async (code: string) => {

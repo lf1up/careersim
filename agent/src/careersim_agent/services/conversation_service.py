@@ -22,6 +22,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from ..config import get_settings
 from ..graph import get_graph
+from ..locales import PracticeLocale
 from ..graph.state import ConversationState, GoalProgressItem, create_initial_state
 from .data_loader import (
     get_persona_avatar_path,
@@ -149,6 +150,7 @@ class ConversationService:
         self,
         simulation_slug: str,
         session_id: Optional[str] = None,
+        practice_locale: PracticeLocale | None = None,
     ) -> ConversationState:
         """Create initial state for a new conversation and optionally index RAG.
 
@@ -160,13 +162,14 @@ class ConversationService:
         Returns:
             A fully-initialised ConversationState ready for graph invocation.
         """
-        simulation, persona = load_simulation(simulation_slug)
+        simulation, persona = load_simulation(simulation_slug, practice_locale or "en")
         sid = session_id or str(uuid.uuid4())[:8]
 
         state = create_initial_state(
             session_id=sid,
             simulation=simulation,
             persona=persona,
+            practice_locale=practice_locale,
         )
 
         settings = get_settings()
@@ -287,14 +290,14 @@ class ConversationService:
 
     # -- Catalogue ------------------------------------------------------------
 
-    def list_simulations(self) -> list[dict[str, Any]]:
+    def list_simulations(self, locale: PracticeLocale = "en") -> list[dict[str, Any]]:
         """Return available simulations with summary metadata.
 
         Includes enough detail for the client list view (difficulty,
         estimated duration, skills, tags, goal count) without leaking
         internal scoring thresholds or private persona fields.
         """
-        summaries = list_simulations()
+        summaries = list_simulations(locale)
         out: list[dict[str, Any]] = []
         for s in summaries:
             persona_slug = s.get("personaSlug")
@@ -318,15 +321,15 @@ class ConversationService:
             })
         return out
 
-    def get_simulation(self, slug: str) -> dict[str, Any]:
+    def get_simulation(self, slug: str, locale: PracticeLocale = "en") -> dict[str, Any]:
         """Return a public-safe detail record for a single simulation.
 
         Strips internal scoring config (``evaluationConfig``) and private
         persona roleplay fields — only the persona's name, role, category
         and difficulty level are forwarded.
         """
-        sim, persona = load_simulation(slug)
-        cast = load_participants(sim)
+        sim, persona = load_simulation(slug, locale)
+        cast = load_participants(sim, locale)
 
         goals: list[dict[str, Any]] = []
         for g in sim.get("conversationGoals", []) or []:

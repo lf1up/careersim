@@ -1,0 +1,11 @@
+---
+import LandingHome from '../../components/LandingHome.astro';
+import { defaultLandingLocale, supportedLandingLocales, type LandingLocale } from '../../lib/landing-locales';
+
+export function getStaticPaths() {
+  return supportedLandingLocales.filter(locale => locale !== defaultLandingLocale).map(locale => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as LandingLocale;
+---
+
+<LandingHome {locale} />

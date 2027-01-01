@@ -2,6 +2,8 @@ import type { MetadataRoute } from 'next';
 import type { Simulation } from './types';
 import { isBlogEnabled } from './blog';
 import { isPricingEnabled } from './pricing';
+import { getTranslate } from './i18n';
+import { prefixLocale, siteLocales } from './locales';
 
 type CrawlPage = {
   path: string;
@@ -23,7 +25,11 @@ const landingPages: CrawlPage[] = [
 /** Pages served by this web deployment, including its optional landing proxy. */
 export function publicCrawlPages(): CrawlPage[] {
   return [
-    ...(process.env.LANDING_ORIGIN?.trim() ? landingPages : []),
+    ...(process.env.LANDING_ORIGIN?.trim() ? landingPages.flatMap(page =>
+      (page.path === '/' ? siteLocales.slice(0, 1) : siteLocales).map(locale => {
+        const t = getTranslate(locale);
+        return { ...page, path: prefixLocale(page.path, locale), title: t(page.title), description: t(page.description) };
+      })) : []),
     { path: '/simulations', title: 'Simulation catalog', description: 'Browse public AI career simulations.', group: 'core', changeFrequency: 'daily', priority: 0.9 },
     { path: '/contact', title: 'Contact us', description: 'Questions, support, and requests for higher practice limits.', group: 'core', changeFrequency: 'monthly', priority: 0.6 },
     { path: '/register', title: 'Create account', description: 'Create an account to start practicing.', group: 'core', changeFrequency: 'monthly', priority: 0.5 },

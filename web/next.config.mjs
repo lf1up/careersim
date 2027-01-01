@@ -96,6 +96,8 @@ const ghostCdnRemotePatterns = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // DOMPurify uses jsdom's on-disk browser stylesheet when rendering Ghost posts.
+  serverExternalPackages: ['isomorphic-dompurify'],
   typescript: {
     tsconfigPath: 'tsconfig.build.json',
   },

@@ -17,11 +17,11 @@ function detectValueKind(value: string | number): ValueKind {
   return 'number';
 }
 
-export const ValueText: React.FC<{ value: string | number; className?: string }> = ({
+export const ValueText: React.FC<{ value: string | number; kind?: ValueKind; className?: string }> = ({
   value,
+  kind = detectValueKind(value),
   className,
 }) => {
-  const kind = detectValueKind(value);
   const colorClass =
     kind === 'percent'
       ? 'text-green-700 dark:text-green-400'

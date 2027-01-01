@@ -4,6 +4,7 @@ import React from 'react';
 import { PhoneIcon } from '@heroicons/react/24/solid';
 
 import { Button } from '@/components/ui/Button';
+import { useTranslate } from '@/contexts/LocaleContext';
 
 interface VoiceCallButtonProps {
   /** Visible only when voice mode is enabled at build time AND the persona supports voice. */
@@ -33,6 +34,7 @@ export function VoiceCallButton({
   starting,
   onStart,
 }: VoiceCallButtonProps) {
+  const t = useTranslate();
   if (!available || isCalling) return null;
   return (
     <Button
@@ -41,10 +43,10 @@ export function VoiceCallButton({
       isLoading={starting}
       onClick={onStart}
       className="gap-2"
-      aria-label="Start a voice call with the persona"
+      aria-label={t("Start a voice call with the persona")}
     >
       <PhoneIcon className="h-4 w-4" aria-hidden="true" />
-      Call
+      {t("Call")}
     </Button>
   );
 }

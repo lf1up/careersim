@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 
@@ -76,6 +77,7 @@ export const ChatTranscript: React.FC<ChatTranscriptProps> = ({
   isWaiting,
   persona,
 }) => {
+  const t = useTranslate();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Always snap to the bottom on any content change — new human message,
@@ -179,7 +181,7 @@ export const ChatTranscript: React.FC<ChatTranscriptProps> = ({
     >
       {empty && (
         <p className="text-sm text-secondary-600 dark:text-secondary-400">
-          No messages yet. Send the first one below.
+          {t("No messages yet. Send the first one below.")}
         </p>
       )}
       {rendered}
@@ -284,16 +286,17 @@ const Bubble: React.FC<BubbleProps> = ({
 };
 
 function MessageTime({ createdAt }: { createdAt?: Message['created_at'] }) {
+  const locale = useLocale();
   const [firstShownAt] = useState(() => new Date().toISOString());
   const timestamp = createdAt ?? firstShownAt;
   const date = new Date(timestamp);
   return (
     <time
       dateTime={timestamp}
-      title={date.toLocaleString()}
+      title={date.toLocaleString(locale)}
       className="mt-1 block text-right text-xs leading-4 tabular-nums text-secondary-600 dark:text-secondary-400"
     >
-      {date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+      {date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}
     </time>
   );
 }
@@ -327,7 +330,8 @@ const PersonaLabel: React.FC<{ name: string; role?: string | null }> = ({
  * (`end`).
  */
 const CallDivider: React.FC<{ variant: 'start' | 'end' }> = ({ variant }) => {
-  const label = variant === 'start' ? 'Voice call started' : 'Voice call ended';
+  const t = useTranslate();
+  const label = variant === 'start' ? t("Voice call started") : t("Voice call ended");
   return (
     <div
       className="flex items-center gap-3 py-1 text-secondary-600 dark:text-secondary-400"

@@ -305,11 +305,13 @@ class _STT:
         self.script = list(script or [])
         self.hang = hang
         self.closed = False
+        self.languages: list[str | None] = []
 
     def input_sample_rate(self) -> int:
         return 16000
 
-    async def transcribe(self, frames: Any):
+    async def transcribe(self, frames: Any, *, language: str | None = None):
+        self.languages.append(language)
         async for _chunk in frames:
             pass
         if self.hang:
@@ -383,11 +385,13 @@ class _Adapter(LangGraphAdapter):
         messages: list[dict[str, Any]] | None = None,
         opening: TurnResult | None = None,
         persona: dict[str, Any] | None = None,
+        practice_locale: str | None = None,
     ) -> None:
         super().__init__({
             "session_id": "sess-1",
             "persona": persona if persona is not None else {"slug": "brenda"},
             "messages": messages or [],
+            "practice_locale": practice_locale,
         })
         self._opening = opening
         self.opening_calls = 0
@@ -632,11 +636,11 @@ async def test_session_id_appears_after_a_poll(fast_sleep: Any) -> None:
 def _patch_providers(monkeypatch: pytest.MonkeyPatch, stt: Any, tts: Any) -> None:
     monkeypatch.setattr(
         "careersim_agent.voice.providers.get_stt_provider",
-        lambda persona: stt() if callable(stt) else stt,
+        lambda persona, **kwargs: stt() if callable(stt) else stt,
     )
     monkeypatch.setattr(
         "careersim_agent.voice.providers.get_tts_provider",
-        lambda persona: tts() if callable(tts) else tts,
+        lambda persona, **kwargs: tts() if callable(tts) else tts,
     )
 
 
@@ -713,7 +717,7 @@ async def test_entrypoint_closes_api_when_stt_init_fails(
         lambda: api,
     )
 
-    def fail_stt(_persona: Any) -> Any:
+    def fail_stt(_persona: Any, **_kwargs: Any) -> Any:
         raise RuntimeError("no model")
 
     monkeypatch.setattr("careersim_agent.voice.providers.get_stt_provider", fail_stt)
@@ -951,8 +955,9 @@ async def test_playback_failure_notifies_the_client(
     assert adapter._voice_turns[0].transcript == "Hello"
 
 
+@pytest.mark.parametrize("practice_locale", [None, "ru"])
 async def test_barge_in_cancels_playback(
-    monkeypatch: pytest.MonkeyPatch, fast_sleep: Any, fast_turns: None
+    monkeypatch: pytest.MonkeyPatch, fast_sleep: Any, fast_turns: None, practice_locale: str | None,
 ) -> None:
     kit = _install_livekit(monkeypatch)
     kit.clear_fails = True
@@ -983,7 +988,7 @@ async def test_barge_in_cancels_playback(
     room.remote_participants = _user_track()
     kit.audio_script = _hold()
     kit.vad_script = vad
-    adapter = _Adapter()
+    adapter = _Adapter(practice_locale=practice_locale)
     captions = _Captions()
     ctx = _Ctx(room)
     await asyncio.wait_for(
@@ -1000,6 +1005,7 @@ async def test_barge_in_cancels_playback(
         ),
         timeout=5,
     )
+    assert stt.languages == [practice_locale]
     assert adapter.cancelled >= 1
     assert any(turn.was_interrupted for turn in adapter._voice_turns)
     assert kit.vad_kwargs is not None
@@ -1267,7 +1273,7 @@ async def test_false_start_rearms_and_a_finished_stt_worker_is_not_waited_on(
         asyncio.CancelledError(),
     ])
 
-    async def transcribe(frames: Any):
+    async def transcribe(frames: Any, *, language: str | None = None):
         async for _chunk in frames:
             pass
         item = stt.script.pop(0)

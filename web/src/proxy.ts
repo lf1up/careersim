@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { defaultLocale, localizedPath, pathLocale, unlocalizedPath } from '@/lib/locales';
+
 import {
   buildLandingOriginUrl,
   headersForApexFromLanding,
@@ -9,13 +11,23 @@ import {
 
 export async function proxy(request: NextRequest) {
   const origin = process.env.LANDING_ORIGIN?.replace(/\/$/, '');
-  if (!origin) return NextResponse.next();
-
   const { pathname, search } = request.nextUrl;
-  if (!isLandingProxyPath(pathname)) return NextResponse.next();
-
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return NextResponse.next();
+  if (!origin || !isLandingProxyPath(pathname) || !['GET', 'HEAD'].includes(request.method)) {
+    if (pathname === '/favicon.svg' || pathname.startsWith('/_astro/') || pathname.startsWith('/avatars/')) {
+      return NextResponse.next();
+    }
+    const locale = pathLocale(pathname);
+    const url = request.nextUrl.clone();
+    if (locale) {
+      const path = unlocalizedPath(pathname);
+      if (locale === defaultLocale || localizedPath(path, locale) === path) {
+        url.pathname = path;
+        return NextResponse.redirect(url, 308);
+      }
+      return NextResponse.next();
+    }
+    url.pathname = pathname === '/' ? `/${defaultLocale}` : `/${defaultLocale}${pathname}`;
+    return NextResponse.rewrite(url);
   }
 
   const dest = buildLandingOriginUrl(origin, pathname, search);
@@ -44,11 +56,7 @@ export async function proxy(request: NextRequest) {
 // Keep in sync with `isLandingProxyPath` in `@/lib/landing-proxy`.
 export const config = {
   matcher: [
-    '/',
-    '/business',
-    '/privacy',
-    '/terms',
-    '/security',
+    '/((?!api(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|_astro(?:/|$)|avatars(?:/|$)|og(?:/|$)|opengraph-image(?:/|$)|[^/]+\\.[^/]+$).*)',
     '/favicon.svg',
     '/_astro/:path*',
     '/avatars/:path*',

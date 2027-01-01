@@ -1,0 +1,208 @@
+---
+import Analytics from '@vercel/analytics/astro';
+import { landingAnalyticsProps } from '../lib/analytics';
+import { landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
+import Demo from './Demo.astro';
+import Icon from './Icon.astro';
+import MenuBehavior from './MenuBehavior.astro';
+import LandingFooter from './LandingFooter.astro';
+import PilotForm from './PilotForm.astro';
+import { getBusinessData } from '../business';
+import '../styles/marketing.css';
+import '../styles/business.css';
+
+interface Props {
+  locale: LandingLocale;
+}
+
+const { locale } = Astro.props;
+const t = landingTranslation(locale);
+
+const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
+const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
+const pagePath = '/business';
+const pageUrl = new URL(landingPath(pagePath, locale), siteUrl).href;
+const { sessions, pilot, questions } = getBusinessData(locale);
+const pageTitle = `${siteName} ${t('for Business | AI role-play for sales and support teams')}`;
+const pageDescription =
+  t('Build AI practice scenarios from customer conversations and score them against your team’s standards. Start with a pilot for one team.');
+// Rendered by the web app (`web/src/app/og/business/route.tsx`).
+const ogImageUrl = `${siteUrl}/og/business`;
+const ogImageAlt = `${siteName} ${t('for Business — AI agents grounded in your data')}`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      '@id': `${pageUrl}#page`,
+      name: pageTitle,
+      url: pageUrl,
+      description: pageDescription,
+      inLanguage: locale,
+      isPartOf: { '@id': `${siteUrl}#website` },
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${pageUrl}#faq`,
+      mainEntity: questions.map(([question, answer]) => ({
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
+      })),
+    },
+  ],
+};
+
+const benefits = [
+  ['message-processing',t('Custom scenarios'),t('Built from your real conversations.')],
+  ['checklist',t('Your scoring criteria'),t('You define what good looks like.')],
+  ['chart-bar',t('Weekly reviews'),t('See where your team needs practice.')],
+] as const;
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <link rel="canonical" href={pageUrl} />
+    {supportedLandingLocales.map(value => (
+      <link rel="alternate" hreflang={value} href={new URL(landingPath(pagePath, value), siteUrl).href} />
+    ))}
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:locale" content={landingLocales[locale].openGraph} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDescription} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    <meta name="theme-color" content="#cdf8f1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <Analytics {...landingAnalyticsProps()} />
+  </head>
+  <body class="teams" id="top">
+    <a class="skip" href="#main">{t('Skip to content')}</a>
+    <header>
+      <div class="wrap toolbar">
+        <a class="wordmark" href={landingPath('/', locale)} aria-label={t('CareerSim home')}>{siteName}</a>
+        <a href="#top" class="brand-section">{t('Business')}</a>
+        <nav id="nav" aria-label={t('Business')}>
+          <a href="#use-cases">{t('Use cases')}</a>
+          <a href="#pilot">{t('How it works')}</a>
+          <a href="#faq">{t('FAQ')}</a>
+          <a class="business" href={landingPath('/', locale)}>{t('For individuals')} <Icon name="arrow-up-right-bold" size={18}/></a>
+        </nav>
+        <a class="button primary start" href="#contact">{t('Request a pilot')}</a>
+        <button id="toggle" class="button" aria-controls="nav" aria-label={t('Toggle menu')} aria-expanded="false">
+          <Icon name="list-bold"/><Icon name="x-bold"/>
+        </button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="hero">
+        <div class="wrap split">
+          <div class="intro">
+            <h1>{t('Train your team')}<br/><mark>{t('on the calls')}<Icon name="equals-bold"/></mark><br/>{t('they actually get.')}</h1>
+            <p>{t('Turn support tickets and sales objections into AI role-plays. Give your team feedback based on your own standards.')}</p>
+            <div class="actions">
+              <a class="button primary" href="#contact">{t('Request a pilot')} <Icon name="arrow-right-bold"/></a>
+              <a class="button" href="#pilot">{t('What’s included')} <Icon name="arrow-down-bold"/></a>
+            </div>
+            <small><Icon name="check-bold"/> {t('One team')} <span>·</span> {t('One use case')} <span>·</span> {t('A few weeks')}</small>
+          </div>
+          <Demo {locale} business />
+        </div>
+      </div>
+      <ul class="wrap benefits">
+        {benefits.map(([icon,title,body])=><li><div class="badge"><Icon name={icon}/></div><div><h2>{title}</h2><p>{body}</p></div></li>)}
+      </ul>
+
+      <section class="band" id="pilot">
+        <div class="wrap">
+          <h2>{t('What’s in your')} <em>{t('pilot?')}</em></h2>
+          <p class="lead">{t('One team. One use case. A few weeks.')}</p>
+          <div class="pilot-grid">
+            <ol class="timeline">
+              {pilot.map(({name,body,icon})=>(
+                <li><div class="badge"><Icon name={icon}/></div><div><h3>{name}</h3><p>{body}</p></div></li>
+              ))}
+            </ol>
+            <div class="review-stage">
+              {sessions.map((item,index)=>(
+                <article data-review hidden={index!==0} class="report">
+                  <div class="report-title"><h3>{t('Weekly review')}</h3><span>{t('Example')}</span></div>
+                  <p>{t('{team} team').replace('{team}', item.team)} &nbsp;/&nbsp; {item.topic}</p>
+                  <div class="finding"><Icon name="check-circle-fill"/><div><h4>{t('What went well')}</h4><p>{item.strengths}</p></div></div>
+                  <div class="finding"><Icon name="circle"/><div><h4>{t('What to practice')}</h4><p>{item.practice}</p></div></div>
+                  <blockquote><Icon name="star-four-fill"/>“{item.tip}”</blockquote>
+                </article>
+              ))}
+            </div>
+          </div>
+          <div class="banner">
+            <div><h3>{t('Have a scenario in mind?')}</h3><p>{t('We’ll reply within two business days.')}</p></div>
+            <a class="button primary" href="#contact">{t('Request a pilot')} <Icon name="arrow-right-bold"/></a>
+          </div>
+        </div>
+      </section>
+
+      <section id="use-cases" class="band">
+        <div class="wrap">
+          <h2>{t('What does your team need to practice?')}</h2>
+          <p class="lead">{t('Choose a situation to see a sample response and how a team lead might score it.')}</p>
+          <div class="grid scenarios">
+            {sessions.map(({name,team,icon,description})=>(
+              <button data-example={name} aria-controls="demo">
+                <span class="badge"><Icon name={icon} size={30}/></span>
+                <strong>{team}</strong><span>{description}</span>
+                <b>{t('See example')} <Icon name="arrow-up-right-bold" size={18}/></b>
+              </button>
+            ))}
+          </div>
+          <div class="custom">
+            <div><h3>{t('Need a custom build?')}</h3><p>{t('Ask about assessments, support automation, content workflows or embedding simulations in your own platform.')}</p></div>
+            <a class="button" href="#contact" id="custom-link">{t('Discuss a project')} <Icon name="arrow-down-bold" size={18}/></a>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="band wrap">
+        <h2>{t('Frequently asked questions')}</h2>
+        <div>{questions.map(([question,answer])=>(
+          <details><summary>{question}<Icon name="plus-bold"/></summary><p>{answer}</p></details>
+        ))}</div>
+      </section>
+      <PilotForm {locale} />
+    </main>
+    <div class="bottom"><div class="wrap"><LandingFooter {locale} {pagePath} isBusiness /></div></div>
+    <MenuBehavior/>
+    <script>
+      const links = document.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]');
+      const sections = Array.from(links, a => document.querySelector(a.hash)!);
+      const trackSection = () => {
+        const current = sections.findIndex(section => {
+          const rect = section.getBoundingClientRect();
+          return rect.top <= 110 && rect.bottom > 110;
+        });
+        links.forEach((link,index) => {
+          if(index === current) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        });
+      };
+      trackSection();
+      window.addEventListener('scroll',trackSection,{passive:true});
+    </script>
+  </body>
+</html>

@@ -41,6 +41,28 @@ describe('auth', () => {
 
   // -- registration + verification ------------------------------------------
 
+  it('sends Russian registration and sign-in emails and links back to the Russian app', async () => {
+    const email = 'russian@example.com';
+    const registration = await h.app.inject({
+      method: 'POST', url: '/v1/auth/register', payload: { email, locale: 'ru' },
+    });
+    expect(registration.statusCode).toBe(202);
+    const confirmation = lastMailTo(h.outbox, email);
+    expect(confirmation.html).toContain('lang="ru"');
+    expect(confirmation.subject).toContain('Подтвердите почту');
+    await h.app.inject({
+      method: 'POST', url: '/v1/auth/verify-email', payload: { email, code: extractCode(confirmation.text) },
+    });
+
+    const signIn = await h.app.inject({
+      method: 'POST', url: '/v1/auth/login/email-link', payload: { email, locale: 'ru' },
+    });
+    expect(signIn.statusCode).toBe(200);
+    const link = lastMailTo(h.outbox, email);
+    expect(link.subject).toContain('Войдите в аккаунт');
+    expect(link.text).toContain('/ru/auth/callback?token=');
+  });
+
   it('registers with a password -> pending 202, then verifies via 6-digit code', async () => {
     const email = 'alice@example.com';
     const res = await h.app.inject({

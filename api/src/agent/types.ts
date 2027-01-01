@@ -6,6 +6,8 @@
  * round-trip them through `state_snapshot` on every turn.
  */
 
+import type { PracticeLocale } from './locales.js';
+
 export type AgentRole = 'human' | 'ai';
 
 export interface AgentParticipant {
@@ -48,6 +50,7 @@ export interface AgentAnalysis {
 }
 
 export interface AgentWireState {
+  practice_locale?: PracticeLocale;
   characters?: Record<string, { persona: Record<string, unknown>; [key: string]: unknown }>;
   session_id?: string;
   simulation?: { slug?: string } & Record<string, unknown>;

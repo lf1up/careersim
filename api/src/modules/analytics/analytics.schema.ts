@@ -61,6 +61,7 @@ export const analyticsOverviewSchema = z.object({
     top_strengths: z.array(phraseCountSchema).max(5),
     top_improvement_areas: z.array(phraseCountSchema).max(5),
     tones: z.array(toneCountSchema).max(10),
+    translation_unavailable: z.boolean().optional(),
   }),
   per_simulation: z.array(simulationBreakdownSchema).max(50),
 });

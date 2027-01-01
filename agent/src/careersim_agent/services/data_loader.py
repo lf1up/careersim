@@ -7,8 +7,11 @@ import json
 import logging
 import re
 from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict, Optional
+
+from ..locales import PracticeLocale
 
 logger = logging.getLogger(__name__)
 
@@ -305,7 +308,38 @@ def load_persona(slug: str) -> Persona:
     raise ValueError(f"Persona '{slug}' not found. Available: {available}")
 
 
-def load_participants(simulation: dict) -> dict:
+@lru_cache(maxsize=1)
+def _load_catalog_translation(path: Path, _mtime: float | None) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _russian_catalog() -> dict:
+    path = get_data_dir() / "locales" / "ru.json"
+    return _load_catalog_translation(path, path.stat().st_mtime if _auto_reload_enabled else None)
+
+
+def _localized_persona(persona: Persona, locale: PracticeLocale) -> Persona:
+    if locale == "en":
+        return persona
+    role = _russian_catalog()["personas"].get(persona["slug"])
+    return {**persona, "role": role} if role else persona
+
+
+def _localized_simulation(simulation: Simulation, locale: PracticeLocale) -> Simulation:
+    if locale == "en":
+        return simulation
+    translation = _russian_catalog()["simulations"].get(simulation["slug"])
+    if not translation:
+        return simulation
+    text = {key: value for key, value in translation.items() if key != "conversationGoals"}
+    goals = [
+        {**goal, **translation["conversationGoals"].get(str(goal["goalNumber"]), {})}
+        for goal in simulation.get("conversationGoals", [])
+    ]
+    return {**simulation, **text, "conversationGoals": goals}
+
+
+def load_participants(simulation: dict, locale: PracticeLocale = "en") -> dict:
     """Resolve private character instances; old personaSlug simulations stay unchanged."""
     if "participants" not in simulation:
         return {}
@@ -327,7 +361,7 @@ def load_participants(simulation: dict) -> dict:
             if key in participant and not isinstance(participant[key], str):
                 raise ValueError(f"participant {key} must be text")
         characters[actor] = {
-            "persona": deepcopy(load_persona(slug)),
+            "persona": deepcopy(_localized_persona(load_persona(slug), locale)),
             "objective": participant.get("objective", ""),
             "privateKnowledge": participant.get("privateKnowledge", ""),
             "last_message": None,
@@ -349,7 +383,7 @@ def primary_persona_slug(simulation: dict) -> str:
     return simulation["personaSlug"]
 
 
-def load_simulation(slug: str) -> tuple[Simulation, Persona]:
+def load_simulation(slug: str, locale: PracticeLocale = "en") -> tuple[Simulation, Persona]:
     """Load a simulation by slug with its associated persona.
     
     Args:
@@ -365,13 +399,13 @@ def load_simulation(slug: str) -> tuple[Simulation, Persona]:
     for sim in simulations:
         if sim["slug"] == slug:
             persona = load_persona(primary_persona_slug(sim))
-            return sim, persona
+            return _localized_simulation(sim, locale), _localized_persona(persona, locale)
     
     available = [s["slug"] for s in simulations]
     raise ValueError(f"Simulation '{slug}' not found. Available: {available}")
 
 
-def list_simulations() -> list[SimulationSummary]:
+def list_simulations(locale: PracticeLocale = "en") -> list[SimulationSummary]:
     """List all available simulations with summary info.
     
     Returns:
@@ -384,9 +418,10 @@ def list_simulations() -> list[SimulationSummary]:
     for sim in simulations:
         if sim.get("hidden") is True:
             continue
+        sim = _localized_simulation(sim, locale)
         persona_slug = primary_persona_slug(sim)
         persona = personas.get(persona_slug)
-        cast = load_participants(sim)
+        cast = load_participants(sim, locale)
         persona_name = " & ".join(c["persona"]["name"] for c in cast.values()) if cast else persona["name"] if persona else "Unknown"
         
         summary: SimulationSummary = {

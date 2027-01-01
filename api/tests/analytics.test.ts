@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sessions } from '../src/db/schema.js';
 import type { AgentGoalProgress } from '../src/agent/types.js';
@@ -46,10 +46,10 @@ describe('GET /analytics/overview', () => {
     expect(res.statusCode, res.body).toBe(200);
   }
 
-  async function getOverview(authHeader: Record<string, string>) {
+  async function getOverview(authHeader: Record<string, string>, locale?: 'en' | 'ru') {
     const res = await h.app.inject({
       method: 'GET',
-      url: '/v1/analytics/overview',
+      url: locale ? `/v1/analytics/overview?locale=${locale}` : '/v1/analytics/overview',
       headers: authHeader,
     });
     expect(res.statusCode, res.body).toBe(200);
@@ -213,6 +213,44 @@ describe('GET /analytics/overview', () => {
     });
     expect(body.reports.tones).toEqual([{ tone: 'composed', count: 1 }]);
     expect(body.reports.top_strengths).toEqual([{ text: 'Clear structure', count: 1 }]);
+  });
+
+  it('localizes cached insights, preserves counts and originals, and reuses the translation', async () => {
+    const { authHeader } = await registerAndAuth(h.app);
+    const session = await createSession(authHeader);
+    await sendMessage(authHeader, session.id, 'hello');
+    const report = await h.app.inject({ method: 'GET', url: `/v1/sessions/${session.id}/report`, headers: authHeader });
+    const original = report.json().report;
+    await h.db.db.update(sessions).set({ report: {
+      ...original, strengths: ['Clear structure', 'Чёткая формулировка'],
+    } }).where(eq(sessions.id, session.id));
+    const translations: Record<string, string> = {
+      'Clear structure': 'Ясная структура',
+      'Reduce hedging': 'Меньше слов неуверенности',
+      composed: 'спокойный',
+    };
+    const translate = vi.spyOn(h.agent, 'translateInsights')
+      .mockRejectedValueOnce(new Error('Agent unavailable'))
+      .mockImplementation(async (_locale, texts) => ({ translations: texts.map(text => translations[text]!) }));
+
+    const fallback = await getOverview(authHeader, 'ru');
+    expect(fallback.reports.translation_unavailable).toBe(true);
+    expect(fallback.reports.tones).toEqual([{ tone: 'composed', count: 1 }]);
+
+    const [localized, repeated] = await Promise.all([getOverview(authHeader, 'ru'), getOverview(authHeader, 'ru')]);
+    expect(localized.reports).toMatchObject({
+      average_overall: 74,
+      tones: [{ tone: 'спокойный', count: 1 }],
+      top_strengths: [{ text: 'Чёткая формулировка', count: 1 }, { text: 'Ясная структура', count: 1 }],
+      top_improvement_areas: [{ text: 'Меньше слов неуверенности', count: 1 }],
+    });
+    expect(localized.reports.translation_unavailable).toBeUndefined();
+    expect(repeated.reports).toEqual(localized.reports);
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(translate).toHaveBeenLastCalledWith('ru', ['Clear structure', 'Reduce hedging', 'composed']);
+    const saved = await h.app.inject({ method: 'GET', url: `/v1/sessions/${session.id}/report`, headers: authHeader });
+    expect(saved.json().report.strengths).toEqual(['Clear structure', 'Чёткая формулировка']);
+    expect((await getOverview(authHeader)).reports.tones).toEqual([{ tone: 'composed', count: 1 }]);
   });
 
   it('builds a per-simulation breakdown', async () => {

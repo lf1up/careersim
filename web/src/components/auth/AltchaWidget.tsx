@@ -6,6 +6,13 @@
 import 'altcha/types/react';
 
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
+import { useLocale } from '@/contexts/LocaleContext';
+
+import type { SiteLocale } from '@/lib/locales';
+
+const loadTranslations: Partial<Record<SiteLocale, () => Promise<unknown>>> = {
+  ru: () => import('altcha/i18n/ru'),
+};
 
 /**
  * React wrapper around the <altcha-widget> custom element shipped by the
@@ -86,6 +93,7 @@ export const AltchaWidget: React.FC<Props> = ({
   handleRef,
 }) => {
   const ref = useRef<AltchaCustomElement | null>(null);
+  const locale = useLocale();
 
   // Expose a stable `reset()` to parents. We call through to the
   // widget's own `reset()` (defined on the custom element) — it flips
@@ -106,19 +114,18 @@ export const AltchaWidget: React.FC<Props> = ({
   // undefined on the server).
   useEffect(() => {
     let cancelled = false;
-    // altcha registers `<altcha-widget>` as a side effect of being imported.
-    import('altcha')
-      .then(() => {
-        if (cancelled) return;
-      })
-      .catch(() => {
-        // Surface via onReset so forms know the widget isn't functional.
-        onReset?.();
-      });
+    async function loadWidget() {
+      // Register the translations before the widget upgrades an element.
+      await loadTranslations[locale]?.();
+      await import('altcha');
+    }
+    void loadWidget().catch(() => {
+      if (!cancelled) onReset?.();
+    });
     return () => {
       cancelled = true;
     };
-  }, [onReset]);
+  }, [locale, onReset]);
 
   useEffect(() => {
     const el = ref.current;
@@ -158,6 +165,7 @@ export const AltchaWidget: React.FC<Props> = ({
         ref={ref as React.RefObject<HTMLElement>}
         name="altcha"
         challenge={url}
+        language={locale}
         auto="onfocus"
       />
     </div>

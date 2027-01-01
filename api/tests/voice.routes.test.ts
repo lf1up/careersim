@@ -27,6 +27,16 @@ describe('voice routes with call identity and cumulative checkpoints', () => {
     return h.app.inject({ method: 'POST', url: `/v1/internal/voice/calls/${callId}/checkpoint`, headers: internal,
       payload: { sequence, cumulative_seconds: seconds, ended: false, ...extra } });
   }
+  it('starts a Russian practice call and preserves its locale for the worker', async () => {
+    const session = await h.app.inject({ method: 'POST', url: '/v1/sessions', headers,
+      payload: { simulation_slug: slug, practice_locale: 'ru' } });
+    expect(session.statusCode, session.body).toBe(201);
+    sessionId = session.json().id;
+    const call = await start();
+    expect(call.statusCode, call.body).toBe(200);
+    const state = await h.app.inject({ method: 'GET', url: `/v1/internal/sessions/${sessionId}/state-for-voice`, headers: internal });
+    expect(state.json()).toMatchObject({ practice_locale: 'ru' });
+  });
   it('mints a ten-minute credential with call identity and reuses the active room on rejoin', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

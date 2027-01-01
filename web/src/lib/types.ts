@@ -1,3 +1,5 @@
+import type { SiteLocale } from './locales';
+
 // Types mirroring the Fastify API schemas in `api/src/modules/**`.
 // Field names follow the wire format (snake_case) — no camelCase remapping layer.
 
@@ -158,6 +160,7 @@ export interface GoalProgress {
 }
 
 export interface SessionDetail {
+  practice_locale?: SiteLocale;
   assessment_mode?: 'open' | 'practice';
   evaluation_pending?: boolean;
   participants?: SessionParticipant[];
@@ -174,6 +177,7 @@ export interface SessionDetail {
 }
 
 export interface SessionSummary {
+  practice_locale?: SiteLocale;
   id: string;
   simulation_slug: string;
   /** Title from the session snapshot. Null when the snapshot has none. */
@@ -339,6 +343,7 @@ export interface AnalyticsOverview {
     top_strengths: PhraseCount[];
     top_improvement_areas: PhraseCount[];
     tones: ToneCount[];
+    translation_unavailable?: boolean;
   };
   per_simulation: SimulationBreakdown[];
 }

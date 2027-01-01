@@ -40,6 +40,7 @@ from .base import (
 def get_stt_provider(
     persona: Optional[dict[str, Any]] = None,
     *,
+    practice_locale: str | None = None,
     settings_override: Any = None,
 ) -> STTProvider:
     """Return an instantiated STT provider for this session.
@@ -47,8 +48,8 @@ def get_stt_provider(
     The persona argument is currently unused — STT providers don't
     differ per-persona — but it's part of the signature so the
     matching :func:`get_tts_provider` and :func:`get_stt_provider`
-    look symmetric to callers and so we have a place to plug in
-    persona-specific accent / language hints later.
+    look symmetric to callers. Local Whisper selects a multilingual model
+    for practice outside English.
     """
     settings = settings_override if settings_override is not None else get_settings()
     name = settings.voice_stt_provider
@@ -57,7 +58,8 @@ def get_stt_provider(
         from .whisper_local import WhisperLocalSTT
 
         return WhisperLocalSTT(
-            model=settings.voice_whisper_model,
+            model=(settings.voice_whisper_multilingual_model
+                   if practice_locale not in (None, "en") else settings.voice_whisper_model),
             device=settings.voice_whisper_device,
             compute_type=settings.voice_whisper_compute_type,
         )
@@ -93,6 +95,7 @@ def get_stt_provider(
 def get_tts_provider(
     persona: dict[str, Any],
     *,
+    practice_locale: str | None = None,
     settings_override: Any = None,
 ) -> TTSProvider:
     """Return an instantiated TTS provider for this persona+session.
@@ -119,9 +122,17 @@ def get_tts_provider(
     if name == "piper_local":
         from .piper_local import PiperLocalTTS
 
+        default_voice = settings.voice_piper_default_voice
+        if practice_locale not in (None, "en"):
+            default_voice = settings.voice_piper_locale_voices.get(practice_locale)
+            if not default_voice:
+                raise UnsupportedProviderError(f"No Piper voice configured for {practice_locale}")
+            voice_model = persona_cfg.get("voiceModel")
+            if not isinstance(voice_model, str) or not voice_model.startswith(f"{practice_locale}_"):
+                persona_cfg = {**persona_cfg, "voiceModel": default_voice}
         return PiperLocalTTS(
             model_dir=settings.voice_piper_model_dir,
-            default_voice=settings.voice_piper_default_voice,
+            default_voice=default_voice,
             persona_config=persona_cfg,
         )
     if name == "openai_tts":

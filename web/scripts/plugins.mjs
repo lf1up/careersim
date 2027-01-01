@@ -36,6 +36,7 @@ const execFileAsync = promisify(execFile);
 const EXTENSION_API_VERSION = 2;
 const REPO = 'lf1up/careersim-studio';
 const RESERVED_IDS = new Set([
+  'en', 'ru',
   'billing',
   'auth',
   'simulations',
@@ -185,12 +186,14 @@ async function main() {
   await syncPlugins(ids);
 }
 
+const legacyWebRoutes = ['src/app/(app)/(plugins)', 'src/app/(public)/(plugins)'];
+
 async function removeInstalled() {
   const targets = [
     'src/extensions/installed',
     ...(host === 'api'
       ? ['dist/extensions/installed']
-      : ['src/app/(app)/(plugins)', 'src/app/(public)/(plugins)']),
+      : [...legacyWebRoutes, 'src/app/[locale]/(app)/(plugins)', 'src/app/[locale]/(public)/(plugins)']),
   ];
   for (const target of targets) {
     await rm(join(root, target), { recursive: true, force: true });
@@ -230,6 +233,9 @@ async function installPlugins(ids) {
   }
 
   await rm(join(root, 'src/extensions/installed'), { recursive: true, force: true });
+  for (const target of legacyWebRoutes) {
+    await rm(join(root, target), { recursive: true, force: true });
+  }
   // Preserve route directories so Next's dev watcher does not lose active routes.
   const written = new Set();
   for (const { id, source } of sources) {
@@ -238,11 +244,11 @@ async function installPlugins(ids) {
     await copyIfExists(join(source, 'shared'), join(dest, 'shared'));
     await resolveSharedWebImports(join(dest, 'shared'));
     await copyChildren(join(source, 'web'), join(dest, 'web'), (name) => name !== 'app');
-    await copyPages(join(source, 'web/app/(app)'), join(root, 'src/app/(app)/(plugins)'), written);
-    await copyPages(join(source, 'web/app/(public)'), join(root, 'src/app/(public)/(plugins)'), written);
+    await copyPages(join(source, 'web/app/(app)'), join(root, 'src/app/[locale]/(app)/(plugins)'), written);
+    await copyPages(join(source, 'web/app/(public)'), join(root, 'src/app/[locale]/(public)/(plugins)'), written);
   }
-  await prunePages(join(root, 'src/app/(app)/(plugins)'), written);
-  await prunePages(join(root, 'src/app/(public)/(plugins)'), written);
+  await prunePages(join(root, 'src/app/[locale]/(app)/(plugins)'), written);
+  await prunePages(join(root, 'src/app/[locale]/(public)/(plugins)'), written);
   await writeWebRegistry(ids);
 }
 

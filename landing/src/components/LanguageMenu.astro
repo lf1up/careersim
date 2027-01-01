@@ -1,0 +1,153 @@
+---
+import { defaultLandingLocale, landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
+
+interface Props {
+  locale: LandingLocale;
+  isHomepage?: boolean;
+  pagePath?: string;
+}
+
+const { locale, isHomepage = false, pagePath } = Astro.props;
+const basePath = pagePath ?? (isHomepage ? '/' : undefined);
+const t = landingTranslation(locale);
+const alternatives = supportedLandingLocales.filter(value => value !== defaultLandingLocale);
+---
+
+<div class="locale-control" data-careersim-language data-keep-location={basePath ? '' : undefined}>
+  <details>
+    <summary><span aria-hidden="true" class="locale-caret">▶</span>{t('Language')}</summary>
+    <ul>
+      {supportedLandingLocales.map(value => {
+        const name = landingLocales[value].name;
+        const href = basePath ? landingPath(basePath, value) : value === defaultLandingLocale ? Astro.url.pathname : landingPath('/', value);
+        const label = basePath || value === defaultLandingLocale ? name : landingTranslation(value)('{language} · Home', { language: name });
+        return <li><a href={href} lang={value} hreflang={value} aria-current={locale === value ? 'true' : undefined} data-choice={value}>{label}</a></li>;
+      })}
+    </ul>
+  </details>
+  {locale === defaultLandingLocale && basePath && alternatives.map(value => {
+    const copy = landingTranslation(value);
+    const values = { language: landingLocales[value].name };
+    return (
+      <aside class="locale-suggestion" data-suggestion={value} hidden lang={value} aria-label={copy('Select a language')}>
+        <p>{copy('Would you like to browse in {language}?', values)}</p>
+        <div class="locale-actions">
+          <a class="button primary" href={landingPath(basePath, value)} hreflang={value} data-choice={value}>{copy('Switch to {language}', values)}</a>
+          <button class="button" type="button" data-stay>{copy('Stay in English')}</button>
+        </div>
+      </aside>
+    );
+  })}
+</div>
+
+<script>
+  import { defaultLandingLocale, isLandingLocale } from '../lib/landing-locales';
+
+  const preferenceKey = 'careersim-language';
+  const dismissalKey = 'careersim-language-suggestion-dismissed';
+  const suggestionSeenKey = 'careersim-language-suggestion-seen';
+
+  for (const menu of document.querySelectorAll('[data-careersim-language]')) {
+    const savePreference = (value: string) => {
+      try {
+        localStorage.setItem(preferenceKey, value);
+      } catch {
+        // Links and the current dismissal work with browser storage disabled.
+      }
+    };
+
+    const browserLocale = navigator.languages
+      .map(language => language.toLowerCase().split('-')[0])
+      .find(isLandingLocale);
+    const suggestion = browserLocale && menu.querySelector<HTMLElement>(`[data-suggestion="${browserLocale}"]`);
+    if (suggestion) {
+      try {
+        if (!localStorage.getItem(preferenceKey) && !localStorage.getItem(dismissalKey) && !localStorage.getItem(suggestionSeenKey)) {
+          localStorage.setItem(suggestionSeenKey, browserLocale);
+          suggestion.hidden = false;
+        }
+      } catch {
+        // The footer remains available if no browser preference can be stored.
+      }
+      suggestion.querySelector('[data-stay]')?.addEventListener('click', () => {
+        savePreference(defaultLandingLocale);
+        suggestion.hidden = true;
+      });
+
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) suggestion.hidden = true;
+      });
+    }
+
+    for (const link of menu.querySelectorAll<HTMLAnchorElement>('[data-choice]')) {
+      link.addEventListener('click', () => {
+        if (link.dataset.choice) savePreference(link.dataset.choice);
+        if (menu.hasAttribute('data-keep-location')) {
+          link.search = location.search;
+          link.hash = location.hash;
+        }
+      });
+    }
+  }
+</script>
+
+<style>
+  .locale-control {
+    margin-top: 14px;
+    width: fit-content;
+    font-size: 0.875rem;
+    color: white;
+  }
+
+  details { position: relative; }
+
+  summary {
+    width: max-content;
+    justify-content: flex-start;
+    gap: 8px;
+    border: 2px solid currentColor;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  summary:hover { color: var(--yellow); }
+  .locale-caret { display: inline-block; font-size: 0.75em; }
+  details[open] .locale-caret { transform: rotate(90deg); }
+
+  ul {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: 5;
+    min-width: max-content;
+    margin: 0 0 4px;
+    padding: 8px;
+    list-style: none;
+    border: 2px solid var(--ink);
+    background: white;
+    color: var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  ul a { display: block; padding: 4px 6px; text-decoration: underline; }
+  ul a[aria-current] { font-weight: 700; }
+
+  .locale-suggestion {
+    position: fixed;
+    z-index: 60;
+    right: 16px;
+    bottom: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100% - 32px));
+    padding: 16px;
+    border: 2px solid var(--ink);
+    background: white;
+    color: var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .locale-control .locale-suggestion p { color: var(--ink); margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
+  .locale-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .locale-actions .button { min-height: 0; padding: 8px 10px; font-size: 0.78rem; }
+</style>

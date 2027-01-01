@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslate } from '@/contexts/LocaleContext';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
@@ -15,6 +16,7 @@ interface ChatComposerProps {
 export const ChatComposer: React.FC<ChatComposerProps> = ({
   onSend, value: controlledValue, onValueChange, disabled = false,
 }) => {
+  const t = useTranslate();
   const [localValue, setLocalValue] = useState('');
   const value = controlledValue ?? localValue;
   const setValue = (next: string) => {
@@ -47,7 +49,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           name="message"
           disabled={disabled}
           rows={2}
-          placeholder="Type your message..."
+          placeholder={t("Type your message...")}
           className="min-h-16 resize-y text-sm sm:min-h-24"
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -65,7 +67,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         className="sm:px-4 sm:py-2 sm:text-sm"
         disabled={disabled || !value.trim()}
       >
-        Send
+        {t("Send")}
       </Button>
     </form>
   );

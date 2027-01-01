@@ -555,7 +555,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
           { prefix: `/${plugin.id}` },
         );
       }
-      await scope.register(analyticsRoutes, { db: opts.db });
+      await scope.register(analyticsRoutes, { db: opts.db, agent: opts.agent });
       await scope.register(voiceRoutes, {
         db: opts.db,
         config: voiceConfig,

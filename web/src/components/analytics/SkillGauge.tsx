@@ -1,5 +1,9 @@
+'use client';
+
 import React from 'react';
 import clsx from 'clsx';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
+import { formatMessage } from '@/lib/locales';
 
 /**
  * Shared visual language for 0-100 skill scores (session debrief report +
@@ -77,8 +81,11 @@ export const SkillGauge: React.FC<SkillGaugeProps> = ({
   compact = false,
   className,
 }) => {
+  const t = useTranslate();
+  const locale = useLocale();
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const band = scoreBand(clamped);
+  const bandLabel = t(band.label);
   return (
     <div className={clsx(compact ? 'space-y-1' : 'space-y-1.5', className)}>
       <div className="flex items-baseline justify-between gap-2">
@@ -97,7 +104,7 @@ export const SkillGauge: React.FC<SkillGaugeProps> = ({
               band.chip,
             )}
           >
-            {band.label}
+            {bandLabel}
           </span>
           <span
             className={clsx(
@@ -105,7 +112,7 @@ export const SkillGauge: React.FC<SkillGaugeProps> = ({
               compact ? 'text-xs' : 'text-sm',
             )}
           >
-            {clamped}
+            {clamped.toLocaleString(locale)}
           </span>
         </span>
       </div>
@@ -114,7 +121,11 @@ export const SkillGauge: React.FC<SkillGaugeProps> = ({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={clamped}
-        aria-label={`${label}: ${clamped} out of 100 (${band.label})`}
+        aria-label={formatMessage(t("{skill}: {score} out of 100 ({band})"), {
+          skill: label,
+          score: clamped,
+          band: bandLabel,
+        }, locale)}
         className={clsx(
           'w-full border-2 border-black dark:border-retro-ink-dark bg-white dark:bg-retro-surface-dark overflow-hidden',
           compact ? 'h-3' : 'h-4',

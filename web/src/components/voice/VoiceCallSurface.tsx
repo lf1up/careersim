@@ -3,14 +3,15 @@
 import React, {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
 import toast from 'react-hot-toast';
 
 import { QuotaNotice } from '@/components/billing/QuotaNotice';
+import { useLocale, useTranslate } from '@/contexts/LocaleContext';
 import { ApiError } from '@/lib/api';
+import { formatMessage, type SiteLocale } from '@/lib/locales';
 import type { VoiceConnection } from '@/lib/voice';
 import type { VoiceCaption } from '@/lib/types';
 import { RetroAlert } from '@/components/ui/RetroBadge';
@@ -67,6 +68,8 @@ function VoiceCallSession({
   personaName,
   onCallEnded,
 }: VoiceCallSurfaceProps) {
+  const t = useTranslate();
+  const locale = useLocale();
   const [status, setStatus] = useState<Status>('connecting');
   const [quotaError, setQuotaError] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +123,7 @@ function VoiceCallSession({
   // keep that context visible until the turn finishes.
   const turnCommittedRef = useRef<boolean>(false);
 
-  const personaLabel = useMemo(() => personaName ?? 'persona', [personaName]);
+  const personaLabel = personaName ?? t("persona");
 
   // Mount: open the connection.
   useEffect(() => {
@@ -208,12 +211,12 @@ function VoiceCallSession({
             lastCaptionSideRef.current = 'user';
             setIsThinking(true);
           } else if (event.type === 'quota_warning') {
-            toast('About a minute of daily voice time left.', { icon: '\u23F3' });
+            toast(t("About a minute of daily voice time left."), { icon: '\u23F3' });
           } else if (event.type === 'quota_exhausted') {
             // Mark this so the imminent room disconnect is presented as a
             // clean limit-reached end instead of a reconnect attempt.
             quotaEndedRef.current = true;
-            const message = formatLimitReached(event.cap_seconds);
+            const message = formatLimitReached(event.cap_seconds, locale, t);
             setError(message);
             setQuotaError({ error: 'voice_quota_exhausted', message });
             toast.error(message);
@@ -222,7 +225,7 @@ function VoiceCallSession({
             // on captions. Fixed toast id so per-bubble repeats don't
             // stack into a wall of toasts.
             toast.error(
-              "The persona's voice is unavailable right now — captions keep working.",
+              t("The persona's voice is unavailable right now — captions keep working."),
               { id: 'voice-tts-error' },
             );
           }
@@ -242,7 +245,7 @@ function VoiceCallSession({
           // Skip the "reconnecting" dance and end cleanly.
           if (quotaEndedRef.current) {
             setStatus('ended');
-            onCallEnded({ error: 'voice_quota_exhausted', message: 'Daily voice budget reached. Resets at midnight UTC.' });
+            onCallEnded({ error: 'voice_quota_exhausted', message: t("Daily voice budget reached. Resets at midnight UTC.") });
             return;
           }
           // Otherwise this was an unsolicited disconnect (network drop,
@@ -267,7 +270,7 @@ function VoiceCallSession({
 
       } catch (err) {
         if (cancelled) return;
-        const message = formatStartError(err);
+        const message = formatStartError(err, t);
         setError(message);
         setStatus('ended');
         toast.error(message);
@@ -285,7 +288,7 @@ function VoiceCallSession({
       if (reservationRef.current === reservation) reservationRef.current = null;
       void reservation.release().catch(() => {});
     };
-  }, [sessionId, onCallEnded]);
+  }, [sessionId, onCallEnded, locale, t]);
 
   // Tick the elapsed clock every second.
   useEffect(() => {
@@ -367,20 +370,19 @@ function VoiceCallSession({
           the caption area of height — small screens get a one-liner. */}
       <RetroAlert tone="info" className="!p-2 sm:!p-4">
         <span className="hidden sm:inline">
-          Voice mode is on. Calls aren&rsquo;t recorded — only the live
-          transcript is persisted to your session history. Press{' '}
-          <kbd className="px-1 border-2 border-black dark:border-retro-ink-dark">End call</kbd>{' '}
-          when you&rsquo;re done.
+          {t("Voice mode is on. Calls aren’t recorded — only the live transcript is persisted to your session history. Press")}{' '}
+          <kbd className="px-1 border-2 border-black dark:border-retro-ink-dark">{t("End call")}</kbd>{' '}
+          {t("when you’re done.")}
         </span>
         <span className="sm:hidden text-xs">
-          Voice mode is on — only the live transcript is saved.
+          {t("Voice mode is on — only the live transcript is saved.")}
         </span>
       </RetroAlert>
 
       <div className="flex-1 min-h-0 flex flex-col items-center gap-2 sm:gap-4 border-2 border-black dark:border-retro-ink-dark bg-white dark:bg-retro-surface-dark px-3 pt-3 pb-3 sm:px-6 sm:pt-10 sm:pb-6 shadow-retro-2 dark:shadow-retro-dark-2 overflow-hidden">
         <div className="text-center shrink-0 sm:mt-8">
           <div className="text-[10px] sm:text-xs uppercase tracking-wider2 text-retro-ink-mute dark:text-retro-ink-mute-dark font-monoRetro mb-1 sm:mb-2">
-            Speaking with
+            {t("Speaking with")}
           </div>
           <div className="text-lg sm:text-2xl font-display font-bold leading-tight">
             {personaLabel}
@@ -434,7 +436,7 @@ function VoiceCallSession({
                       read as one grouped turn (mirrors the persona side). */}
                   {i === 0 && (
                     <div className="text-[10px] uppercase tracking-wider2 font-monoRetro text-retro-ink-mute dark:text-retro-ink-mute-dark mb-1">
-                      You
+                      {t("You")}
                     </div>
                   )}
                   <div className="text-sm leading-snug">{c.text}</div>
@@ -444,7 +446,7 @@ function VoiceCallSession({
           {interimUserCaption && interimUserCaption.text && (
             <div className="border-2 border-black dark:border-retro-ink-dark bg-retro-accent/30 dark:bg-retro-accent-dark/30 p-3">
               <div className="text-[10px] uppercase tracking-wider2 font-monoRetro text-retro-ink-mute dark:text-retro-ink-mute-dark mb-1">
-                You (transcribing…)
+                {t("You (transcribing…)")}
               </div>
               <div className="text-sm leading-snug">
                 {interimUserCaption.text}
@@ -456,7 +458,7 @@ function VoiceCallSession({
 
         <QuotaNotice error={quotaError} />
         {error && !quotaError && (
-          <RetroAlert tone="error" title="Voice unavailable">
+          <RetroAlert tone="error" title={t("Voice unavailable")}>
             {error}
           </RetroAlert>
         )}
@@ -481,12 +483,14 @@ function VoiceCallSession({
  * lands in the exact same spot the "cooking" dots occupied.
  */
 function ThinkingIndicator({ personaLabel }: { personaLabel: string }) {
+  const t = useTranslate();
+  const locale = useLocale();
   return (
     <div
       className="border-2 border-black dark:border-retro-ink-dark bg-retro-paper dark:bg-retro-paper-dark p-3"
       role="status"
       aria-live="polite"
-      aria-label={`${personaLabel} is typing`}
+      aria-label={formatMessage(t("{name} is typing"), { name: personaLabel }, locale)}
     >
       <div className="text-[10px] uppercase tracking-wider2 font-monoRetro text-retro-ink-mute dark:text-retro-ink-mute-dark mb-1">
         {personaLabel}
@@ -511,27 +515,27 @@ function ThinkingIndicator({ personaLabel }: { personaLabel: string }) {
  * The codes mirror what the API service throws — see
  * `api/src/modules/voice/voice.service.ts`.
  */
-function formatStartError(err: unknown): string {
+function formatStartError(err: unknown, t: (message: string) => string): string {
   if (err instanceof ApiError) {
     if (err.code === 'voice_disabled') {
-      return 'Voice mode is currently disabled. Please continue in text.';
+      return t("Voice mode is currently disabled. Please continue in text.");
     }
     if (err.code === 'voice_misconfigured') {
-      return 'Voice mode is enabled but the LiveKit configuration is incomplete.';
+      return t("Voice mode is enabled but the LiveKit configuration is incomplete.");
     }
     if (err.code === 'voice_quota_exhausted') {
-      return 'Daily voice budget reached. The quota resets at midnight UTC.';
+      return t("Daily voice budget reached. The quota resets at midnight UTC.");
     }
     if (err.code === 'voice_call_in_progress') {
-      return 'You already have a voice call in progress. End it before starting another.';
+      return t("You already have a voice call in progress. End it before starting another.");
     }
     return err.message;
   }
   if (err instanceof Error && err.message.toLowerCase().includes('permission')) {
-    return 'Microphone permission was denied. Allow microphone access in your browser to use voice mode.';
+    return t("Microphone permission was denied. Allow microphone access in your browser to use voice mode.");
   }
   if (err instanceof Error) return err.message;
-  return 'Failed to start the voice call.';
+  return t("Failed to start the voice call.");
 }
 
 /**
@@ -539,10 +543,10 @@ function formatStartError(err: unknown): string {
  * from the worker-supplied `cap_seconds` when available so it always
  * reflects the configured limit rather than a hardcoded number.
  */
-function formatLimitReached(capSeconds?: number | null): string {
+function formatLimitReached(capSeconds: number | null | undefined, locale: SiteLocale, t: (message: string) => string): string {
   if (typeof capSeconds === 'number' && capSeconds > 0) {
     const minutes = Math.round(capSeconds / 60);
-    return `Daily ${minutes}-minute voice limit reached. Resets at midnight UTC.`;
+    return formatMessage(t("Daily {count}-minute voice limit reached. Resets at midnight UTC."), { count: minutes }, locale);
   }
-  return 'Daily voice limit reached. Resets at midnight UTC.';
+  return t("Daily voice limit reached. Resets at midnight UTC.");
 }

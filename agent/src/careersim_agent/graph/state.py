@@ -5,6 +5,8 @@ from typing import TypedDict, Literal, Optional, Annotated, Any
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
 
+from ..locales import PracticeLocale
+
 
 def resolve_starts_conversation(
     value: Any,
@@ -86,6 +88,7 @@ class ConversationState(TypedDict, total=False):
 
     # Session identification
     session_id: str
+    practice_locale: PracticeLocale
     
     # Conversation history (uses LangGraph's message reducer)
     messages: Annotated[list[BaseMessage], add_messages]
@@ -157,6 +160,7 @@ def create_initial_state(
     session_id: str,
     simulation: dict[str, Any],
     persona: dict[str, Any],
+    practice_locale: PracticeLocale | None = None,
 ) -> ConversationState:
     """Create initial state for a new conversation.
     
@@ -170,7 +174,7 @@ def create_initial_state(
     """
     from datetime import datetime
     from ..services.data_loader import load_participants
-    characters = load_participants(simulation)
+    characters = load_participants(simulation, practice_locale or "en")
     
     # Initialize goal progress from simulation goals
     goals = simulation.get("conversationGoals", [])
@@ -196,6 +200,7 @@ def create_initial_state(
 
     return ConversationState(
         session_id=session_id,
+        **({"practice_locale": practice_locale} if practice_locale is not None else {}),
         characters=characters,
         scene_next_actor=0,
         scene_replies_remaining=0,

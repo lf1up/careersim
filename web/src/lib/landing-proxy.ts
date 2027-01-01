@@ -1,3 +1,5 @@
+import { prefixLocale, siteLocales } from './locales';
+
 /**
  * Apex proxy for the Astro landing deployment.
  *
@@ -12,13 +14,9 @@
  */
 
 export const LANDING_PROXY_EXACT_PATHS = [
-  '/',
-  '/business',
-  '/privacy',
-  '/terms',
-  '/security',
+  ...siteLocales.flatMap(locale => ['/', '/business', '/privacy', '/terms', '/security'].map(path => prefixLocale(path, locale))),
   '/favicon.svg',
-] as const;
+];
 
 export const LANDING_PROXY_PREFIXES = ['/_astro/', '/avatars/'] as const;
 

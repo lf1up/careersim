@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { request } from './api';
 import { safeNextPath } from './safe-next-path';
 import { isBillingCountry } from './billing-countries';
+import type { SiteLocale } from './locales';
 
 const tier = z.enum(['free', 'plus', 'pro']);
 const interval = z.enum(['month', 'year']);
@@ -63,12 +64,13 @@ export async function scheduleBillingChange(selected: BillingChoice): Promise<{ 
 export async function getProAccess(): Promise<{ channelUrl: string; instructions: string }> {
   return z.object({ channelUrl: secureUrl, instructions: z.string().min(1) }).parse(await request<unknown>('/billing/pro', { cache: 'no-store' }));
 }
-export function windowLabel(milliseconds: number): string {
-  const hours = milliseconds / 3_600_000;
-  if (hours >= 1) return `${hours.toLocaleString('en-US')} ${hours === 1 ? 'hour' : 'hours'}`;
-  const minutes = milliseconds / 60_000;
-  return `${minutes.toLocaleString('en-US')} ${minutes === 1 ? 'minute' : 'minutes'}`;
+export function durationLabel(value: number, unit: 'hour' | 'minute', locale: SiteLocale): string {
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
 }
-export function money(amountCents: number, decimals = amountCents % 100 === 0 ? 0 : 2): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(amountCents / 100);
+export function windowLabel(milliseconds: number, locale: SiteLocale = 'en'): string {
+  const hours = milliseconds / 3_600_000;
+  return hours >= 1 ? durationLabel(hours, 'hour', locale) : durationLabel(milliseconds / 60_000, 'minute', locale);
+}
+export function money(amountCents: number, locale: SiteLocale = 'en', decimals = amountCents % 100 === 0 ? 0 : 2): string {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(amountCents / 100);
 }

@@ -1,3 +1,4 @@
+import { localeSearch, type SiteLocale } from './locales';
 import type { Simulation, SimulationDetail } from './types';
 
 // Both env vars hold the FULL base URL of the api service — version path
@@ -29,15 +30,16 @@ async function publicRequest<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function listPublicSimulations(): Promise<Simulation[]> {
-  const res = await publicRequest<{ simulations: Simulation[] }>('/simulations');
+export async function listPublicSimulations(locale: SiteLocale = 'en'): Promise<Simulation[]> {
+  const res = await publicRequest<{ simulations: Simulation[] }>(`/simulations${localeSearch(locale)}`);
   return res.simulations;
 }
 
 export async function getPublicSimulation(
   slug: string,
+  locale: SiteLocale = 'en',
 ): Promise<SimulationDetail> {
   return publicRequest<SimulationDetail>(
-    `/simulations/${encodeURIComponent(slug)}`,
+    `/simulations/${encodeURIComponent(slug)}${localeSearch(locale)}`,
   );
 }

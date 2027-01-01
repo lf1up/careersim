@@ -254,6 +254,9 @@
     font-size: clamp(32px, 9.58vw, 49px);
     margin-block: 0.73em 0.44em;
   }
+  .privacy-hero:lang(ru) h1 {
+    font-size: clamp(21px, 7.1vw, 42px);
+  }
   .legal-hero a {
     font-size: clamp(13px, 3.65vw, 16px);
     gap: 5px;
@@ -264,6 +267,7 @@
     width: 1.24em;
   }
   .legal-hero nav {
+    flex-wrap: wrap;
     gap: 1vw;
   }
   .legal-summary {

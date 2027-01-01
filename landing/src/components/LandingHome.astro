@@ -1,0 +1,222 @@
+---
+import Analytics from '@vercel/analytics/astro';
+import { landingAnalyticsProps } from '../lib/analytics';
+import { landingAppLink, landingLocales, landingPath, landingTranslation, supportedLandingLocales, type LandingLocale } from '../lib/landing-i18n';
+import LandingHeader from './LandingHeader.astro';
+import Icon from './Icon.astro';
+import LandingFooter from './LandingFooter.astro';
+import Demo from './Demo.astro';
+import '../styles/marketing.css';
+import { getExamples, getPersonas } from '../examples';
+
+interface Props {
+  locale: LandingLocale;
+}
+
+const { locale } = Astro.props;
+const t = landingTranslation(locale);
+
+const siteName = import.meta.env.LANDING_SITE_NAME?.trim() || 'careersim.local';
+const siteUrl = import.meta.env.LANDING_SITE_URL?.trim() || 'https://careersim.local';
+const appUrl = landingAppLink(import.meta.env.LANDING_APP_URL ?? 'https://careersim.local/register', locale, siteUrl);
+const creatorUrl = landingAppLink(new URL('/create', appUrl).href, locale, siteUrl);
+const pageUrl = new URL(landingPath('/', locale), siteUrl).href;
+const examples = getExamples(locale);
+const personas = getPersonas(locale);
+const creatorEnabled = ['true', '1'].includes(import.meta.env.LANDING_CREATOR_ENABLED ?? '');
+const faqs = [
+  {
+    question: t('Who is it for?'),
+    answer: t('People preparing for interviews, promotions, negotiations, and difficult workplace conversations.'),
+  },
+  {
+    question: t('What makes it different?'),
+    answer: t('It creates realistic pressure, not static tips. The feedback is tied to what you actually said.'),
+  },
+  {
+    question: t('Is it free to use?'),
+    answer: t('{siteName} is free to use. Practice as many interviews, negotiations, and workplace conversations as you want, no credit card required.').replace('{siteName}', siteName),
+  },
+  {
+    question: t('What can I practice?'),
+    answer:
+      t('Behavioral interviews, technical and cultural-fit interviews, salary negotiations, performance feedback, delegating, saying no to extra work, pitching ideas, and other high-stakes 1:1s — with new scenarios added regularly.'),
+  },
+  {
+    question: t('How does the feedback work?'),
+    answer:
+      t('Every session is scored on signals like clarity, confidence, and evidence using your actual responses. You get specific coaching notes after the conversation so you know exactly what to try next.'),
+  },
+  {
+    question: t('Is my practice data private?'),
+    answer: t("Your sessions are tied to your account and used to power your feedback and progress. {siteName} doesn't sell your transcripts, and you can delete your account and data at any time.").replace('{siteName}', siteName),
+  },
+];
+
+const pageTitle = `${siteName} | ${t('AI interview practice and workplace conversation simulator')}`;
+const pageDescription =
+  t('Practice AI interviews, salary negotiations, behavioral interview prep, and difficult workplace conversations with realistic AI personas and instant coaching feedback.');
+// Rendered by the web app (`web/src/app/opengraph-image.tsx`).
+const ogImageUrl = `${siteUrl}/opengraph-image`;
+const ogImageAlt = `${siteName} — ${t('rehearse interviews, negotiations, and tough 1:1s with AI personas')}`;
+
+const faqJsonLdEntries = faqs.map((faq) => ({
+  '@type': 'Question',
+  name: faq.question,
+  acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+}));
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${pageUrl}#website`,
+      name: siteName,
+      url: pageUrl,
+      description: pageDescription,
+      inLanguage: locale,
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${pageUrl}#app`,
+      name: siteName,
+      url: pageUrl,
+      applicationCategory: 'EducationalApplication',
+      operatingSystem: 'Web',
+      description: pageDescription,
+      offers: {
+        '@type': 'Offer',
+        price: 0,
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+      },
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${pageUrl}#faq`,
+      mainEntity: faqJsonLdEntries,
+    },
+  ],
+};
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={pageDescription} />
+    <link rel="canonical" href={pageUrl} />
+    {supportedLandingLocales.map(value => (
+      <link rel="alternate" hreflang={value} href={new URL(landingPath('/', value), siteUrl).href} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={new URL('/', siteUrl).href} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:locale" content={landingLocales[locale].openGraph} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDescription} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    <meta name="theme-color" content="#dfe5ff" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{pageTitle}</title>
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </head>
+  <body id="top">
+    <LandingHeader {locale} isHomepage />
+    <main id="main" tabindex="-1">
+      <div class="hero">
+        <div class="wrap split">
+          <div class="intro">
+            <h1>{t('Practice tough')}<br /><mark>{t('conversations')}<Icon name="equals-bold" /></mark><br />{t('before they count.')}</h1>
+            <p>{t('Rehearse interviews, salary negotiations, and tough 1:1s with AI. Get feedback on what you said and try again.')}</p>
+            <div class="actions">
+              <a href={appUrl} class="button primary">{t('Start practicing')} <Icon name="arrow-right-bold" /></a>
+              <a href="#how-it-works" class="button explain"><Icon name="play-circle" size={28} /> {t('How it works')} <Icon name="caret-down-bold" size={17}/></a>
+            </div>
+            <small><Icon name="check-bold" /> {t('Free to start')} <span>·</span> {t('No credit card required')}</small>
+          </div>
+          <Demo {locale} />
+        </div>
+      </div>
+      <ul class="wrap benefits">
+        <li><div class="badge"><Icon name="mic" /></div><div><h2>{t('Voice or text')}</h2><p>{t('Talk it through or type your replies.')}</p></div></li>
+        <li><div class="badge"><Icon name="users" /></div><div><h2>{t('Adaptive personas')}</h2><p>{t('Get follow-up questions based on your answers.')}</p></div></li>
+        <li><div class="badge"><Icon name="chart-bar" /></div><div><h2>{t('Scored feedback')}</h2><p>{t('See what worked and what to try next.')}</p></div></li>
+      </ul>
+      <section id="use-cases" class="band">
+        <div class="wrap">
+          <h2>{t('What’s coming up at work?')}</h2>
+          <p class="lead">{t('Pick a conversation to see a sample exchange and coaching notes.')}</p>
+          <div class="grid scenarios">
+            {examples.map(({ name, description, icon }) => (
+              <button data-example={name} aria-controls="demo">
+                <span class="badge"><Icon name={icon} size={27} /></span>
+                <strong>{name}</strong>
+                <span>{description}</span>
+                <b>{t('See example')} <Icon name="arrow-up-right-bold" size={17}/></b>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section id="personas" class="band wrap">
+        <h2>{t('Meet your practice partners.')}</h2>
+        <p class="lead">{t('Each AI persona brings a different perspective. Here’s how they might open the conversation.')}</p>
+        <div class="grid cast">
+          {personas.map(({avatar,name,role,quote}) => (
+            <article>
+              <img width="76" height="76" src={avatar} alt="" loading="lazy" />
+              <div><h3>{name}</h3><p>{role.split(' · ')[0]}</p></div>
+              <blockquote>{quote}</blockquote>
+            </article>
+          ))}
+        </div>
+        {creatorEnabled && (
+          <aside class="banner">
+            <div><h3>{t('Have someone specific in mind?')}</h3><p>{t('Create a persona, set the scene and try the conversation yourself.')}</p></div>
+            <a class="button" href={creatorUrl}>{t('Try the creator')} <Icon name="arrow-right-bold" size={20} /></a>
+          </aside>
+        )}
+      </section>
+      <section class="band" id="how-it-works">
+        <div class="wrap">
+          <h2>{t('How it works')}</h2>
+          <ol class="grid steps">
+            <li><h3>{t('Choose a simulation')}</h3><p>{t('Pick a situation, a practice partner and how much pushback you want.')}</p></li>
+            <li><h3>{t('Talk it through')}</h3><p>{t('Speak or type your answer. Your partner responds to what you say and asks follow-up questions.')}</p></li>
+            <li><h3>{t('Review and retry')}</h3><p>{t('Read your scores and coaching notes. Replay the same conversation with a different approach.')}</p></li>
+          </ol>
+          <a class="button primary" href={appUrl}>{t('Start practicing')} <Icon name="arrow-right-bold" size={22}/></a>
+        </div>
+      </section>
+      <section id="for-business" class="wrap banner">
+        <div><h2>{t('Practice as a team.')}</h2><p>{t('Build custom simulations around your customers, interviews and day-to-day work.')}</p></div>
+        <a class="button" href={landingPath('/business', locale)}>{t('For business')} <Icon name="arrow-right-bold" size={20} /></a>
+      </section>
+      <section id="faq" class="band wrap">
+        <h2>{t('Frequently asked questions')}</h2>
+        <div>{faqs.map(({ question, answer }) => (
+          <details><summary>{question}<Icon name="plus-bold" /></summary><p>{answer}</p></details>
+        ))}</div>
+      </section>
+      <section class="outro">
+        <h2>{t('Ready for a practice run?')}</h2>
+        <a class="button primary" href={appUrl}>{t('Start practicing')} <Icon name="arrow-right-bold" /></a>
+      </section>
+    </main>
+    <div class="bottom"><div class="wrap"><LandingFooter {locale} isHomepage /></div></div>
+    <Analytics {...landingAnalyticsProps()} />
+  </body>
+</html>

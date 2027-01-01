@@ -143,6 +143,7 @@ class Settings(BaseSettings):
     # faster-whisper (default STT) tuning. Models are prefetched into
     # the agent Docker image during build.
     voice_whisper_model: str = "base.en"
+    voice_whisper_multilingual_model: str = "base"
     voice_whisper_device: Literal["cpu", "cuda"] = "cpu"
     voice_whisper_compute_type: str = "int8"
 
@@ -165,6 +166,7 @@ class Settings(BaseSettings):
     # Piper (default TTS) tuning. Voice models live in a named volume.
     voice_piper_model_dir: str = "/app/.piper_models"
     voice_piper_default_voice: str = "en_US-libritts_r-medium"
+    voice_piper_locale_voices: dict[str, str] = Field(default_factory=lambda: {"ru": "ru_RU-denis-medium"})
 
     # Cloud provider keys (empty unless the matching provider is
     # selected). OpenAI providers reuse `openai_api_key` /

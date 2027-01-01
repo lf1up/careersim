@@ -1,24 +1,30 @@
 ---
-import { examples as individual } from '../examples';
-import { sessions } from '../business';
+import { getExamples } from '../examples';
+import { getBusinessData } from '../business';
+import { landingTranslation, type LandingLocale } from '../lib/landing-i18n';
 import Icon from './Icon.astro';
 
-interface Props { business?: boolean }
-const { business = false } = Astro.props;
-const examples = business ? sessions : individual;
+interface Props {
+  locale: LandingLocale;
+  business?: boolean;
+}
+
+const { business = false, locale } = Astro.props;
+const t = landingTranslation(locale);
+const examples = business ? getBusinessData(locale).sessions : getExamples(locale);
 ---
-<section id="demo" class="demo" aria-label="Example practice session">
+<section id="demo" class="demo" aria-label={t('Example practice session')}>
   <div class="bar">
     <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
     <label class="picker">
       <span id="current">{examples[0].name}</span>
       <Icon name="caret-down-bold" size={20} />
-      <select aria-label="Practice scenario">
+      <select aria-label={t('Practice scenario')}>
         {examples.map(({name}) => <option>{name}</option>)}
       </select>
     </label>
-    <button class="rotation" type="button" aria-label="Pause sample sessions" title="Pause sample sessions">
-      <span>Sample session</span>
+    <button class="rotation" type="button" data-pause={t('Pause sample sessions')} data-resume={t('Resume sample sessions')} aria-label={t('Pause sample sessions')} title={t('Pause sample sessions')}>
+      <span>{t('Sample session')}</span>
       <Icon name="pause-fill" size={16} />
       <Icon name="play-fill" size={16} />
     </button>
@@ -38,27 +44,27 @@ const examples = business ? sessions : individual;
               <p>{prompt}</p>
             </div>
             <div class="reply">
-              <span>{'rep' in item ? item.rep : 'You'}</span>
+              <span>{'rep' in item ? item.rep : t('You')}</span>
               <p>{reply}</p>
             </div>
           </div>
           <div class="feedback">
             {'checks' in item ? (
               <Fragment>
-                <h2><Icon name="star-four-fill" size={28}/> {item.team} scorecard</h2>
+                <h2><Icon name="star-four-fill" size={28}/> {t('{team} scorecard').replace('{team}', item.team)}</h2>
                 <ul class="checks">
                   {item.checks.map((label, i) => (
                     <li>
                       <Icon name={i === 2 ? 'circle' : 'check-circle-fill'}/>
-                      <span class="visually-hidden">{i === 2 ? 'To practice' : 'Completed'} — </span>{label}
+                      <span class="visually-hidden">{i === 2 ? t('To practice') : t('Completed')} — </span>{label}
                     </li>
                   ))}
                 </ul>
-                <p>Try saying “{tip}”</p>
+                <p>{t('Try saying “{tip}”').replace('{tip}', tip)}</p>
               </Fragment>
             ) : (
               <Fragment>
-                <h2><Icon name="star-four-fill" size={28} /> Coaching feedback</h2>
+                <h2><Icon name="star-four-fill" size={28} /> {t('Coaching feedback')}</h2>
                 <dl>
                   {Object.entries(item.scores).map(([label, value]) => (
                     <div>
@@ -105,7 +111,7 @@ const examples = business ? sessions : individual;
     window.clearInterval(timer);
     rotation.hidden = reducedMotion.matches;
     rotation.classList.toggle('stopped', manual);
-    rotation.title = manual ? 'Resume sample sessions' : 'Pause sample sessions';
+    rotation.title = manual ? rotation.dataset.resume! : rotation.dataset.pause!;
     rotation.setAttribute('aria-label', rotation.title);
     const paused = manual || !visible || document.hidden || reducedMotion.matches ||
       picker === document.activeElement || panels.length < 2;
