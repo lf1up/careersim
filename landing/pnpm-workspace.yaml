@@ -11,6 +11,8 @@ overrides:
   http-cache-semantics@<=4.2.0: '>=4.3.0 <5.0.0'
   js-yaml@>=4.0.0 <4.3.1: '>=4.3.1 <5.0.0'
   js-yaml@>=4.0.0 <4.3.2: '>=4.3.2 <5.0.0'
+  # GHSA-2xrw-5p2q-h55j: js-yaml uncontrolled resource consumption.
+  js-yaml@>=4.0.0 <4.3.3: '>=4.3.3 <5.0.0'
   nanoid@<3.3.17: '>=3.3.17 <4.0.0'
   postcss@<=8.5.22: '>=8.5.23 <9.0.0'
   sharp@<0.35.4: '>=0.35.5 <1.0.0'
@@ -31,4 +33,5 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.2: '>=7.1.2 <8.0.0'
   # node-tar high advisories via @vercel/nft > @mapbox/node-pre-gyp. 7.x has no complete fix.
   # nft only loads node-pre-gyp's versioning helpers, which do not call tar.
-  tar@>=7.0.0 <8.1.4: '>=8.1.4 <9.0.0'
+  # GHSA-qxp6-2fh7-hvwj: gzip extract() can throw from a 'data' handler and exit.
+  tar@>=7.0.0 <=8.1.4: '>=8.1.5 <9.0.0'
